@@ -54,11 +54,16 @@ Three kinds of cards exist:
 
 You are signed in at once as a student.
 
-**Sign in** with **Log in**. After five wrong passwords your account is locked for 15 minutes. The message for a wrong email and a wrong
+**Sign in** with **Log in**. After five wrong passwords or codes your account is locked for 15 minutes. The message for a wrong email and a wrong
 password is the same on purpose.
 
 **Staying signed in.** You stay signed in for up to 7 days without activity, also after closing the browser and after the server restarts.
 **Sign out** in the top bar ends the session in this browser.
+
+**Two-factor sign-in.** Under **Account** choose **Turn on**, type your password, scan the picture with an authenticator app and type its code. Save the ten
+recovery codes: each lets you in once without the phone. From then on StudyForge asks for a code after the password.
+
+**Change the password** under **Account**; all other devices are signed out.
 
 **Forgotten password.** StudyForge has no password reset. Ask the administrator of your installation.
 
@@ -324,8 +329,8 @@ spreadsheet could take for a formula (starting with `=`, `+`, `-`, `@`) is writt
 
 ## 14. Account, privacy and deleting
 
-- Click your name for your **Account**: display name, email, role and the date you joined. Changing the password or deleting the account
-  is not possible in this version; ask the administrator.
+- Click your name for your **Account**: display name, email, role and the date you joined. You can change the password and turn on
+  two-factor sign-in there. Deleting the account is not possible in this version.
 - Your decks, cards, materials, quizzes and statistics are visible only to you. Group members see only what you share; administrators see
   your name, email and how many AI cards you generated, never your decks or texts.
 - AI drafts are made on the computer that runs StudyForge; your lecture text is not sent to any outside service.

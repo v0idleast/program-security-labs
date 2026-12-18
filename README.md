@@ -209,6 +209,7 @@ for the email and password so that they end up neither in a file nor in the shel
 - Use an email that has **no** account yet; an existing account is never promoted (the server logs a warning).
 - The password needs 8–128 characters with a letter and a digit, otherwise the server does not start. There is no password reset: keep it in a
   password manager.
+- After the first sign-in turn on two-factor sign-in under **Account**: the administration stays closed without it.
 - Later starts need neither value. To add another administrator, repeat with another email.
 
 ## Configuration
@@ -338,7 +339,7 @@ Full list with causes: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Known limitations
 
-- No password reset or change; a lost administrator password is replaced by seeding another administrator.
+- No password reset; a lost administrator password is replaced by seeding another administrator.
 - Scanned PDFs (no text layer) are not supported; DOCX headings are recognised only through heading styles.
 - A small local model makes factual mistakes and spelling errors; every draft must be read. Short texts give fewer cards than requested;
   20 cards from a dense Ukrainian text can take more than 5 minutes with `qwen3:8b`.

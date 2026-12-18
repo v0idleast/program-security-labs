@@ -42,18 +42,20 @@ and gives an overview.
 |---|---|---|
 | Register | `POST /api/auth/register` `{email, password, displayName}` | 201, signed in as Student |
 | Sign in | `POST /api/auth/login` `{email, password}` | 200 `{user, accessToken, accessTokenExpiresAt}` and cookie `sf_refresh` |
+| … with a second factor | the same request | **202** `{challengeToken, expiresAt}` and no cookie |
+| Second step | `POST /api/auth/login/two-factor` `{challengeToken, code}` within 5 minutes | 200 as above; `code` is from the app or a recovery code |
 | Call the API | header `Authorization: Bearer <accessToken>` | |
 | Renew | `POST /api/auth/refresh` with the cookie | New access token and new cookie (the old one is revoked) |
 | Sign out | `POST /api/auth/logout` | 204; the cookie's token is revoked |
 | Who am I | `GET /api/auth/me` | The current user |
 
-- Password: 8–128 characters with at least one letter and one digit. Display name: 2–50 characters.
+- Password: 8–128 characters with at least one letter and one digit; frequent passwords are refused. Display name: 2–50 characters.
 - The access token is valid for 15 minutes, the refresh token for 7 days (configurable). The refresh cookie is `HttpOnly`, `SameSite=Strict`,
   limited to the path `/api/auth`, and `Secure` when the request came over HTTPS.
 - Presenting an already-used refresh token revokes all sessions of the account (it was copied), except within 30 s of its rotation.
-- Five wrong passwords lock an account for 15 minutes. Login and registration allow 10 requests per IP address and minute (429 beyond).
+- Five wrong passwords or codes lock an account for 15 minutes. Login and registration allow 10 requests per IP address and minute (429 beyond).
 - A blocked account gets 403 at sign-in, and 401 on every other request at once.
-- Administration (`/api/admin/*`) requires the role `Admin`; others get 403.
+- Administration (`/api/admin/*`) requires the role `Admin` and, unless `TwoFactor:RequiredForAdmins` is off, a session with a second factor; others get 403.
 
 ## Errors
 
@@ -116,13 +118,27 @@ curl -s -b cookies.txt -c cookies.txt -X POST $API/auth/refresh
 
 ## Endpoints
 
-70 operations in 11 groups. "Owner" means the signed-in student who owns the resource.
+78 operations in 12 groups. "Owner" means the signed-in student who owns the resource.
 
 ### Health
 
 | Endpoint | Purpose |
 |---|---|
 | `GET /api/health` | `{status, version, checks:{database}}`; anonymous; 503 when the database is not reachable |
+
+### Account security
+
+Wrong passwords and codes are answered with 400 and the field, because the session itself is fine. Every change ends all other sessions and returns
+a new one.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/auth/password` `{currentPassword, newPassword}` | Change the password |
+| `GET /api/auth/two-factor` | `{isEnabled, enabledAt, recoveryCodesLeft, isRequired}` |
+| `POST /api/auth/two-factor/setup` `{password}` | Key for the app as text and `otpauth://` address; changes nothing yet |
+| `POST /api/auth/two-factor/enable` `{code}` | Turn it on → new session and ten recovery codes (shown once) |
+| `POST /api/auth/two-factor/disable` `{password, code}` | Turn it off; 409 for administrators |
+| `POST /api/auth/two-factor/recovery-codes` `{password, code}` | Replace the recovery codes |
 
 ### Decks and cards
 
@@ -209,6 +225,7 @@ The file formats are described in the [user manual](manuals/user-manual.md#13-im
 |---|---|
 | `GET /api/admin/users?search=&blocked=&role=&page=&pageSize=` · `GET /api/admin/users/{id}` | Accounts (paged) · one account |
 | `POST /api/admin/users/{id}/block` · `/unblock` | Block (ends sessions, cancels generations) · unblock; 409 for yourself |
+| `POST /api/admin/users/{id}/two-factor/reset` | Remove a lost second factor (ends sessions); 409 for yourself |
 | `PUT /api/admin/users/{id}/quota` `{dailyAiQuota}` | AI cards per day, 0–1000, `null` = default |
 | `GET /api/admin/ai` | Provider, approved models and whether they are installed, limits, jobs now |
 | `GET /api/admin/usage?days=` | Generated cards, time and tokens per day and model; size of the system |

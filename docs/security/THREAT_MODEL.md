@@ -1,6 +1,6 @@
 # Threat model
 
-Version 1.0, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
+Version 1.1, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
 
 ## 1. Scope
 
@@ -127,7 +127,7 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 
 | ID | Element / category | Adversary | Threat | Control, or what is missing | Status | Requirement |
 |---|---|---|---|---|---|---|
-| T-01 | E1/S, E2/S | A1 | Somebody guesses or reuses the password of a student or an administrator and signs in | Lock after 5 failures for 15 min, 10 attempts per minute and address, slow salted hash (`AuthEndpointsTests`). One factor only; frequently used passwords are not refused | Partial | SR-01, SR-02 |
+| T-01 | E1/S, E2/S | A1 | Somebody guesses or reuses the password of a student or an administrator and signs in | Lock after 5 failures for 15 min, 10 attempts per minute and address, slow salted hash, frequent passwords refused; a code as second factor, which administrators need (`TwoFactorTests`, `AuthEndpointsTests`) | Mitigated | – |
 | T-02 | E1/S, P1/S | A1 | A copied refresh token is used to continue a student's session | Token is single-use and stored only as a hash; using an old one ends all sessions; cookie is HttpOnly and SameSite=Strict (`Refresh_RotatesCookie_AndReuseOfOldCookieRevokesTheSession`) | Mitigated | – |
 | T-03 | E1/R | A2 | A student denies having shared a deck, joined a group or exported cards | Sign-in, generation and deletion are in the audit log (`AuditTests`); sharing, membership and export are not | Partial | SR-03 |
 | T-04 | E2/R | A4 | An administrator denies having blocked an account or changed a limit | The entry is saved in the same transaction as the change and no request can alter it (`NobodyCanChangeOrDeleteEntries`) | Mitigated | – |
@@ -174,14 +174,18 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-45 | F3/TI | A1 | The server is opened to a network without HTTPS and traffic is read or changed | It listens on this computer only and the manual requires HTTPS for anything else, but the program does not check it | Partial | SR-15 |
 | T-46 | F3/T | A1 | A foreign website makes the browser send a request in the student's name | Requests need a token from the page's memory; the cookie is SameSite=Strict and limited to `/api/auth` (`Register_CreatesStudent_ReturnsAccessToken_AndSetsHardenedRefreshCookie`) | Mitigated | – |
 | T-47 | F3/T | A1 | A foreign site points its own name at this computer and talks to the API as if it were local | It still has no token, but the server answers to any host name (`AllowedHosts` is `*`) | Partial | SR-06 |
+| T-48 | E1/S, E2/S, P2/S | A1 | Somebody who knows the password tries out codes or uses a code they saw | Wrong codes count towards the lock and the right password does not clear the count; every code works once, also for simultaneous requests (`FiveWrongCodes_LockTheAccount_EvenWithTheRightPasswordInBetween`, `TheSameCodeTwiceAtOnce_GivesOneSession`) | Mitigated | – |
+| T-49 | D1/I, D3/I | A5 | The secrets of the second factor are read from a copy of the database | The secret is encrypted with keys outside the database, recovery codes are hashes (`TurningItOn_EndsOtherSessions_AndStoresNothingReadable`) | Mitigated | – |
+| T-50 | P2/D | A2 | The phone or the encryption keys are lost and the owner cannot sign in any more | Ten recovery codes that do not need the keys; an administrator can reset the second factor (`AnAdministrator_HelpsSomebodyWhoLostEverything_ButNotThemselves`) | Mitigated | – |
+| T-51 | P2/E | A4 | An administrator removes the second factor of somebody to take over their account | The password is still needed and not known to administrators; the sessions end and the audit log names the administrator (same test) | Mitigated | – |
 
 | Status | Threats |
 |---|---|
-| Mitigated | 19 |
-| Partial | 14 |
+| Mitigated | 24 |
+| Partial | 13 |
 | Open | 8 |
 | Accepted | 6 |
-| **Total** | **47** |
+| **Total** | **51** |
 
 T-09, T-10, T-17, T-22, T-24, T-34, T-36 and T-47 were also checked on 2026-12-18 on a running server with a throwaway database: no security headers; any
 host name is answered; after nine failed sign-ins and one registration from one address everybody else is refused for the rest of the
@@ -195,21 +199,21 @@ explained below, "·" does not apply to the type.
 
 | Element | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|
-| E1 | 01, 02 | · | 03 | · | · | · |
-| E2 | 01 | · | 04 | · | · | · |
+| E1 | 01, 02, 48 | · | 03 | · | · | · |
+| E2 | 01, 48 | · | 04 | · | · | · |
 | E3 | 05 | · | 05 | · | · | · |
 | E4 | 06 | · | 07 | · | · | · |
 | E5 | 08 | · | – | · | · | · |
 | P1 | 02 | 09, 10 | – | 11 | – | 09, 12 |
-| P2 | 13, 14 | 15, 16 | 17 | 18, 19, 20, 21, 22 | 23, 24, 25 | 26 |
+| P2 | 13, 14, 48 | 15, 16 | 17 | 18, 19, 20, 21, 22 | 23, 24, 25, 50 | 26, 51 |
 | P3 | – | 28 | – | 28 | 27 | 28 |
 | P4 | 29 | 30 | 31 | 32 | 33 | – |
 
 | Element | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|
-| D1 | · | 05 | · | 34, 35, 36 | 37 | · |
+| D1 | · | 05 | · | 34, 35, 36, 49 | 37 | · |
 | D2 | · | 38 | · | 34, 35, 39 | 40 | · |
-| D3 | · | 41 | · | 35, 36 | 42 | · |
+| D3 | · | 41 | · | 35, 36, 49 | 42 | · |
 | D4 | · | 05 | · | 43 | – | · |
 | D5 | · | 44 | · | 43 | – | · |
 | F1 | · | 16 | · | – | – | · |
@@ -248,28 +252,34 @@ explained below, "·" does not apply to the type.
 
 ## 7. Security requirements
 
-They come from the partial and open threats and, for SR-16, from the privacy policy. None of them is implemented in this version.
+They come from the partial and open threats and, for SR-16, from the privacy policy. SR-01 and SR-02 are implemented
+(see [access control](ACCESS_CONTROL.md)); the others are planned.
 
-| ID | Priority | Requirement | Threats | Verification |
-|---|---|---|---|---|
-| SR-01 | High | Offer a second factor (one-time code) for sign-in and require it for administrators | T-01 | test: password alone does not open an administrator's session |
-| SR-02 | High | Let a user change the password (this ends other sessions) and refuse frequently used passwords | T-01 | tests of both rules |
-| SR-03 | Low | Record sharing, joining, leaving, removing members and export in the audit log | T-03 | test per action |
-| SR-04 | Critical | Turn on two-factor sign-in of the GitHub account; merge into `main` only a pull request with passed checks | T-06, T-44 | GitHub settings; repository history |
-| SR-05 | Medium | In CI: lock file for NuGet, actions fixed by commit hash, search for vulnerable packages and for secrets | T-08, T-43 | the CI run fails on a planted example |
-| SR-06 | High | Send Content-Security-Policy, `frame-ancestors 'none'`, `nosniff` and Referrer-Policy; answer only to configured host names | T-09, T-10, T-47 | test of the headers and of a foreign host name |
-| SR-07 | High | Write structured security events (sign-in failures, refused access, token reuse) without emails, names or texts | T-17, T-22 | test of events and of their content |
-| SR-08 | Medium | Limit requests per account as well as per address, trust the address sent by the local web server, and stop uploads when little disk space is left | T-23, T-24, T-40 | test with two users behind one proxy |
-| SR-09 | Medium | Run the document reader without access to the database and the upload folder | T-28 | a test reader that tries to open the database fails |
-| SR-10 | High | Create the database, the upload folder and copies with rights for the owner only (0600 / 0700) | T-34 | test of the rights |
-| SR-11 | High | Define what is encrypted, with which key and where the key is kept; encrypt backups | T-35 | a backup cannot be read without the key |
-| SR-12 | Medium | Delete old copies after a set time and overwrite deleted data in the database file | T-36 | test: deleted text is not found in the file |
-| SR-13 | High | Store SHA-256 of every uploaded file and a signed or keyed checksum list for every backup; check them before use | T-38, T-41 | test with a changed byte |
-| SR-14 | High | Make backups by a script on a schedule and prove the restore by a drill | T-42 | record of the drill |
-| SR-15 | Medium | Refuse to start on an outside address without HTTPS unless the operator confirms a proxy | T-45 | test of the start |
-| SR-16 | Medium | Let a user delete their account with all content and download their data | Privacy policy, 7 | test: nothing of the account is left except numbers without a person |
+| ID | Priority | Requirement | Threats | Verification | State |
+|---|---|---|---|---|---|
+| SR-01 | High | Offer a second factor (one-time code) for sign-in and require it for administrators | T-01 | test: a password alone does not open the administration | **done** |
+| SR-02 | High | Let a user change the password (this ends other sessions) and refuse frequently used passwords | T-01 | tests of both rules | **done** |
+| SR-03 | Low | Record sharing, joining, leaving, removing members and export in the audit log | T-03 | test per action | planned |
+| SR-04 | Critical | Turn on two-factor sign-in of the GitHub account; merge into `main` only a pull request with passed checks | T-06, T-44 | GitHub settings; repository history | planned |
+| SR-05 | Medium | In CI: lock file for NuGet, actions fixed by commit hash, search for vulnerable packages and for secrets | T-08, T-43 | the CI run fails on a planted example | planned |
+| SR-06 | High | Send Content-Security-Policy, `frame-ancestors 'none'`, `nosniff` and Referrer-Policy; answer only to configured host names | T-09, T-10, T-47 | test of the headers and of a foreign host name | planned |
+| SR-07 | High | Write structured security events (sign-in failures, refused access, token reuse) without emails, names or texts | T-17, T-22 | test of events and of their content | planned |
+| SR-08 | Medium | Limit requests per account as well as per address, trust the address sent by the local web server, and stop uploads when little disk space is left | T-23, T-24, T-40 | test with two users behind one proxy | planned |
+| SR-09 | Medium | Run the document reader without access to the database and the upload folder | T-28 | a test reader that tries to open the database fails | planned |
+| SR-10 | High | Create the database, the upload folder and copies with rights for the owner only (0600 / 0700) | T-34 | test of the rights | planned |
+| SR-11 | High | Define what is encrypted, with which key and where the key is kept; encrypt backups | T-35 | a backup cannot be read without the key | planned |
+| SR-12 | Medium | Delete old copies after a set time and overwrite deleted data in the database file | T-36 | test: deleted text is not found in the file | planned |
+| SR-13 | High | Store SHA-256 of every uploaded file and a signed or keyed checksum list for every backup; check them before use | T-38, T-41 | test with a changed byte | planned |
+| SR-14 | High | Make backups by a script on a schedule and prove the restore by a drill | T-42 | record of the drill | planned |
+| SR-15 | Medium | Refuse to start on an outside address without HTTPS unless the operator confirms a proxy | T-45 | test of the start | planned |
+| SR-16 | Medium | Let a user delete their account with all content and download their data | Privacy policy, 7 | test: nothing of the account is left except numbers without a person | planned |
 
 ## 8. Keeping the model up to date
 
 The model is reviewed when an element, a flow or a trust boundary is added, when the server is to be opened to a network or the paid service
 is to be used, and after every security incident. When a requirement is implemented, the status of its threats changes in the same pull request.
+
+| Version | Change |
+|---|---|
+| 1.0 | first model, 47 threats |
+| 1.1 | two-factor sign-in and password change: T-01 mitigated, T-48 to T-51 added, SR-01 and SR-02 done |

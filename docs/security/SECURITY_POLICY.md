@@ -1,6 +1,6 @@
 # Security policy
 
-Version 1.0, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
+Version 1.1, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
 
 ## 1. Purpose
 
@@ -88,11 +88,13 @@ In a small installation one person can be developer, operator and administrator 
 
 | ID | Rule | How it is checked |
 |---|---|---|
-| SEC-7.7 | Passwords have 8–128 characters with a letter and a digit and are stored only as salted slow hashes | `AuthEndpointsTests` **→ SR-02** |
-| SEC-7.8 | Five failures lock an account for 15 minutes; sign-in and registration are limited to 10 a minute per address | `AuthEndpointsTests` **→ SR-08** |
+| SEC-7.7 | Passwords have 8–128 characters with a letter and a digit, are not on the list of frequent passwords and are stored only as salted slow hashes | `AuthEndpointsTests`, `TwoFactorTests` |
+| SEC-7.8 | Five wrong passwords or codes lock an account for 15 minutes; sign-in and registration are limited to 10 a minute per address | `AuthEndpointsTests` **→ SR-08** |
 | SEC-7.9 | An access token lives 15 minutes and stays in memory; a refresh token is single-use, stored as a hash and sent only in an HttpOnly, SameSite=Strict cookie | `AuthEndpointsTests`, `AuthServiceTests` |
 | SEC-7.10 | Blocking an account ends its sessions at once | `Blocking_EndsEverySessionAtOnce` |
-| SEC-7.11 | Administrators sign in with a second factor | **→ SR-01** |
+| SEC-7.11 | The administration opens only for a session with a second factor; students may turn it on | `TheAdministration_OpensOnlyAfterASecondFactor` |
+| SEC-7.24 | Password and second factor are changed only after the password was typed again; the change ends all other sessions | `TwoFactorTests` |
+| SEC-7.25 | Secrets that must be readable are stored encrypted, with the key outside the database | `TurningItOn_EndsOtherSessions_AndStoresNothingReadable` |
 
 ### 7.3 Access control
 
@@ -171,7 +173,7 @@ Rules marked **→ SR-…** are planned work, not exceptions; their order is giv
 
 ## 12. Related documents
 
-[Threat model](THREAT_MODEL.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
+[Threat model](THREAT_MODEL.md) · [Access control](ACCESS_CONTROL.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
 [Architecture](../architecture.md#security-boundaries-and-data-isolation) ·
 [Security-sensitive configuration](../manuals/system-programmer-manual.md#10-security-sensitive-configuration) ·
 [Hardening report](../hardening-report.md)

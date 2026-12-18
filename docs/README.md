@@ -6,7 +6,7 @@
 | [Requirements](project/REQUIREMENTS.md) | Everyone | Users' needs, constraints, functional and quality requirements with their verification |
 | [Business logic](project/BUSINESS_LOGIC.md) | Developers, testers | Processes and numbered business rules |
 | [Architecture description](project/ARCHITECTURE_DESCRIPTION.md) | Developers, reviewers | Stakeholders, concerns, viewpoints, decisions |
-| [Security documentation](security/README.md) | Developers, administrators | Security policy, privacy policy and threat model |
+| [Security documentation](security/README.md) | Developers, administrators | Security policy, privacy policy, threat model, access control |
 | [User manual](manuals/user-manual.md) | Students | Account, decks, cards, materials, generation, drafts, reviews, quizzes, statistics, groups, import/export |
 | [Operator manual](manuals/operator-manual.md) | Whoever runs the installation | Start/stop, routine checks, AI availability, blocking and limits, audit log, backups, incidents |
 | [System programmer manual](manuals/system-programmer-manual.md) | Whoever installs and configures it | Requirements, installation, configuration, database, Ollama and models, administrators, deployment, security |

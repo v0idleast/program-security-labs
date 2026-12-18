@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 1.0, 2026-12-18. For everybody who has an account in a StudyForge installation.
+Version 1.1, 2026-12-18. For everybody who has an account in a StudyForge installation.
 
 ## 1. In short
 
@@ -18,6 +18,7 @@ responsible for the data in it. Ask the operator your questions about your data.
 |---|---|---|
 | Email, display name, date of registration, role | you, at registration | to sign you in and to show your name in groups |
 | Password, only as a salted hash | you | to check it; nobody can read the password itself |
+| Two-factor sign-in, if you turn it on: encrypted key of your app, hashes of the recovery codes, when a code was last used | the server | to check your codes |
 | Number of failed sign-ins, end of a lock, blocked or not | the server | to stop guessing of passwords |
 | Sessions: hash of a random token, times of creation and end | the server | to keep you signed in |
 | Uploaded files, pasted texts and the sections made from them | you | to make cards and show their source |
@@ -71,8 +72,8 @@ Decks you export, and copies that other members made of your shared decks, are o
 
 1. *Deleted text can remain for some time* in older copies and in unused parts of the database file. It is not shown anywhere, but somebody with
    the files could find it. Planned improvement: SR-12 of the threat model.
-2. *An account cannot be deleted in the application yet* and the password cannot be changed there. You can delete all your decks, materials and
-   groups yourself. Planned improvements: SR-16 and SR-02.
+2. *An account cannot be deleted in the application yet*. You can delete all your decks, materials and groups yourself. Planned
+   improvement: SR-16.
 
 ## 8. How data are protected
 
@@ -81,8 +82,9 @@ files, no texts in logs. The operator keeps the computer and the backups safe. D
 
 ## 9. Your choices
 
-You can see and correct your content, export decks as JSON or CSV, stop sharing, leave a group, and delete content at any time. Your
-name and email cannot be changed in this version. If you think that somebody used your account, tell the administrator, who can block it at once.
+You can turn on two-factor sign-in and change your password under **Account**. You can see and correct your content, export decks as JSON or CSV, stop sharing, leave a group, and delete content at any time. Your
+name and email cannot be changed in this version. If you think that somebody used your account, change the password at once (this signs out all other devices)
+and tell the administrator.
 
 ## 10. Changes
 

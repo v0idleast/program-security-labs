@@ -157,7 +157,8 @@ sqlite3 backend/src/StudyForge.Api/studyforge.db "SELECT MigrationId FROM __EFMi
 
 ### 5.3 Backup
 
-All data is the database (three files) plus the upload folder.
+All data is the database (three files) plus the upload folder. If somebody uses two-factor sign-in, also copy `~/.aspnet/DataProtection-Keys`, but keep it in
+another place than the backup: it decrypts their app keys.
 
 **Offline backup** (recommended, server stopped):
 

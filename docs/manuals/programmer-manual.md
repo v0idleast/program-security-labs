@@ -131,11 +131,11 @@ npm run test:watch                # while developing
 
 | Test project | Tests | What |
 |---|---|---|
-| `StudyForge.Domain.Tests` | 508 | SM-2 values, Leitner, every state transition (valid and invalid), chunker, normaliser, cloze parser, answer checkers, quiz builder, rule-based finder |
-| `StudyForge.Application.Tests` | 356 | Services with in-memory fakes: ownership, quotas, generation steps, fallback reasons, import rules, statistics |
-| `StudyForge.Infrastructure.Tests` | 86 | Extractors on `samples/`, hostile files, storage traversal, Ollama client against a stub `HttpMessageHandler`, migrations from every version, migration recovery |
-| `StudyForge.Api.IntegrationTests` | 266 | HTTP flows, problem details, every route without sign-in, as another student and as a non-admin, OpenAPI document |
-| Frontend (Vitest) | 258 | `lib/` logic, components, pages with mocked API modules |
+| `StudyForge.Domain.Tests` | 524 | SM-2 values, Leitner, every state transition (valid and invalid), chunker, normaliser, cloze parser, answer checkers, quiz builder, rule-based finder |
+| `StudyForge.Application.Tests` | 361 | Services with in-memory fakes: ownership, quotas, generation steps, fallback reasons, import rules, statistics |
+| `StudyForge.Infrastructure.Tests` | 87 | Extractors on `samples/`, hostile files, storage traversal, Ollama client against a stub `HttpMessageHandler`, migrations from every version, migration recovery |
+| `StudyForge.Api.IntegrationTests` | 281 | HTTP flows, problem details, every route without sign-in, as another student and as a non-admin, OpenAPI document |
+| Frontend (Vitest) | 263 | `lib/` logic, components, pages with mocked API modules |
 
 Rules: every domain rule gets a unit test; tests never call Ollama or Claude (use a fake `ICardGenerator` or a stub HTTP handler); integration
 tests use `StudyForgeApiFactory`, which gives each test class a private in-memory database and upload folder. Domain line coverage is above
@@ -220,10 +220,12 @@ to show to the student; never return error codes by hand from controllers. Docum
 
 - `AuthService` (Application) handles registration, sign-in, refresh-token rotation and sign-out; `JwtAccessTokenIssuer` (Api) signs access
   tokens with claims for user id, role and session stamp.
-- `MapControllers().RequireAuthorization()`: every action needs a signed-in user. Opt out only with `[AllowAnonymous]` (the four auth
+- `MapControllers().RequireAuthorization()`: every action needs a signed-in user. Opt out only with `[AllowAnonymous]` (the five sign-in
   endpoints).
 - On every authenticated request `AuthService.IsSessionValidAsync` compares the token's session stamp and role with the account; a blocked
   account or a changed stamp gives 401.
+- Second factor: `AccountSecurityService` changes it, `SecondFactorVerifier` checks codes, `SessionIssuer` starts sessions. See
+  [access control](../security/ACCESS_CONTROL.md).
 - Roles: `[Authorize(Roles = UserRoles.Admin)]` on `AdminController`. `AuditingAuthorizationResultHandler` records refused administrative
   calls in the audit log.
 - **Ownership is enforced in the application layer**: services read `ICurrentUser.UserId` and query only the caller's rows; a foreign id

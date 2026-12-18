@@ -53,7 +53,8 @@ database at a time. PostgreSQL is not supported in this version.
 | `Jwt:Issuer`, `Jwt:Audience` | `StudyForge` | Values written into and checked in every token |
 | `Jwt:AccessTokenMinutes` | `15` | Lifetime of an access token |
 | `Jwt:RefreshTokenDays` | `7` | Lifetime of a refresh token (the session without activity) |
-| `RateLimiting:CredentialsPerMinute` | `10` | Login and registration requests per IP address and minute |
+| `TwoFactor:RequiredForAdmins` | `true` | The administration opens only for administrators who signed in with a second factor. Switch it off only for demonstrations |
+| `RateLimiting:CredentialsPerMinute` | `10` | Login, registration, password and two-factor requests per IP address and minute |
 | `RateLimiting:JoinsPerMinute` | `10` | Attempts to join a group with a code, per student and minute |
 
 Make a signing key, for example, with:
@@ -62,8 +63,11 @@ Make a signing key, for example, with:
 openssl rand -base64 48
 ```
 
-Fixed security rules (not configurable): passwords 8–128 characters with a letter and a digit, hashed by ASP.NET Core Identity; 5 wrong
-passwords lock an account for 15 minutes; refresh cookie `HttpOnly`, `SameSite=Strict`, path `/api/auth`, `Secure` over HTTPS.
+Fixed security rules (not configurable): passwords 8–128 characters with a letter and a digit and not on the list of frequent ones, hashed by ASP.NET Core Identity; 5 wrong
+passwords or codes lock an account for 15 minutes; refresh cookie `HttpOnly`, `SameSite=Strict`, path `/api/auth`, `Secure` over HTTPS.
+
+The keys of two-factor sign-in are encrypted with ASP.NET Core Data Protection. Its key files lie in `~/.aspnet/DataProtection-Keys` of the computer
+account that runs the server. Copy them together with a backup, but keep them apart from it: without them only recovery codes work.
 
 ## First administrator
 

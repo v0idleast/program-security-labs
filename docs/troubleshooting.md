@@ -88,6 +88,10 @@ Backup and restore: [operator manual](manuals/operator-manual.md#6-backup-and-re
 | *This account is blocked. Contact an administrator.* | An administrator blocked it | An administrator unblocks it under Admin → Accounts |
 | *Your session has expired. Please sign in again.* | Refresh token older than 7 days, revoked by sign-out elsewhere, or a copied token was detected | Sign in again |
 | No "Admin" link after signing in | The account is not an administrator. Roles cannot be changed in the app | Create an administrator from configuration: [system programmer manual](manuals/system-programmer-manual.md#7-first-administrator) |
+| "Turn on two-factor sign-in first" under Admin | Administrators need a second factor | Account → Two-factor sign-in → Turn on |
+| Right code is refused | The clock of the phone or the computer is wrong, or the code was already used | Set the time automatically; wait for the next code |
+| Phone lost | | Sign in with a recovery code; without one an administrator uses *Reset two-factor* |
+| No code works after moving the database to another computer | The data protection keys were not copied | Copy `~/.aspnet/DataProtection-Keys`, or use a recovery code |
 | Administrator password lost | No password reset exists | Seed another administrator with a new email, as above |
 | Seeding did nothing; log says the email already has an account | Existing accounts are never promoted | Use an email without an account |
 

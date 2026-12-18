@@ -82,7 +82,7 @@ Time always comes from `IClock`; stored times are UTC.
 | `StudyForge.Domain` | `Cards`, `Decks`, `Documents`, `Generation`, `Quizzes`, `Reviews`, `Groups`, `Statistics`, `Auditing`, `Users`, `Exceptions`, `Common` | Entities, value objects, state machines, SM-2 and Leitner schedulers, text normaliser and chunker, cloze parser, answer checkers, quiz builder, rule-based definition finder |
 | `StudyForge.Application` | `Auth`, `Decks`, `Cards`, `Reviews`, `Documents`, `Generation`, `Quizzes`, `Statistics`, `Groups`, `ImportExport`, `Admin`, `Auditing`, `Abstractions`, `Exceptions` | Services (`DeckService`, `CardService`, `ReviewService`, `DocumentService`, `GenerationService`, `QuizService`, `StatsService`, `GroupService`, `SharedDeckService`, `ImportExportService`, `AdminService`, `AuthService`), ports, request/response records, settings classes |
 | `StudyForge.Infrastructure` | `Persistence` (DbContext, configurations, migrations, repositories, migration guard), `Identity`, `Documents`, `Generation`, `Storage`, `Demo`, `Time` | Adapters: SQLite through EF Core, ASP.NET Core Identity, PDF/DOCX/TXT extractors, document reader process, Ollama and Claude clients, rule-based generator, local file storage, background workers, demonstration data |
-| `StudyForge.Api` | `Controllers`, `Auth`, `ErrorHandling`, `OpenApi`, `Configuration`, `Filters`, `Health` | 11 controllers (70 operations), JWT setup and token issuing, session check on every request, rate limits, global exception handler, Swagger, `/api/health` |
+| `StudyForge.Api` | `Controllers`, `Auth`, `ErrorHandling`, `OpenApi`, `Configuration`, `Filters`, `Health` | 12 controllers (78 operations), JWT setup and token issuing, session check on every request, rate limits, global exception handler, Swagger, `/api/health` |
 
 Tests: `StudyForge.Domain.Tests`, `StudyForge.Application.Tests`, `StudyForge.Infrastructure.Tests`, `StudyForge.Api.IntegrationTests` (the
 real API in memory with an in-memory SQLite database). AI providers are always replaced by stubs.
@@ -161,8 +161,10 @@ stateDiagram-v2
 - A token row can be revoked only once, so the same token used twice at the same moment yields one session.
 - Every authenticated request checks the account: the access token carries a *session stamp* that changes when the account is blocked or
   unblocked, so blocking ends all sessions immediately and old tokens stay invalid after unblocking.
-- Five wrong passwords lock the account for 15 minutes. Login and registration are rate-limited per IP address.
-- Every controller action requires authentication unless it is explicitly marked anonymous (only `register`, `login`, `refresh`, `logout`).
+- With a second factor (`TwoFactorAuth`) the right password gives only a signed challenge; the session starts after the code. The access token then
+  carries the claim `2fa`, which the administration needs. Decisions: [access control](security/ACCESS_CONTROL.md).
+- Five wrong passwords or codes lock the account for 15 minutes. Login and registration are rate-limited per IP address.
+- Every controller action requires authentication unless it is explicitly marked anonymous (only `register`, `login`, `login/two-factor`, `refresh`, `logout`).
 - Without `Jwt:SigningKey`, the Development environment generates a random key per start (existing pages refresh silently); every other
   environment refuses to start.
 
@@ -492,7 +494,7 @@ stopped. Only one server may use a database at a time.
 
 | Boundary | Enforcement |
 |---|---|
-| Browser ↔ API | JWT bearer token on every request except the four auth endpoints; refresh token only in an HttpOnly, SameSite=Strict cookie limited to `/api/auth` |
+| Browser ↔ API | JWT bearer token on every request except the five sign-in endpoints and the health check; refresh token only in an HttpOnly, SameSite=Strict cookie limited to `/api/auth` |
 | Student ↔ student | Every query of decks, cards, materials, jobs, quizzes and statistics filters by the current user; somebody else's id answers **404** (not 403), so ids reveal nothing. Tested for all 70 operations |
 | Student ↔ group | Only members see a group; shared decks expose accepted card content only |
 | Student ↔ administrator | Administrators see accounts and usage but never decks, cards or materials of others; `/api/admin/*` requires the `Admin` role |
@@ -508,6 +510,7 @@ stopped. Only one server may use a database at a time.
 ```mermaid
 erDiagram
     USER ||--o{ REFRESH_TOKEN : has
+    USER ||--o| TWO_FACTOR_AUTH : "may have"
     USER ||--o{ DECK : owns
     DECK ||--o{ CARD : contains
     DECK ||--o{ DOCUMENT : has

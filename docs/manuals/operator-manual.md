@@ -110,6 +110,8 @@ Rules that protect the installation:
 
 - You cannot block yourself, and administrators cannot be created, demoted or deleted in the app; new administrators come from the
   server's configuration ([system programmer manual](system-programmer-manual.md#7-first-administrator)).
+- Somebody who lost the phone and all recovery codes: make sure it is really them, then use **Reset two-factor** beside the account. The password is
+  still needed. Your own second factor can be reset only by another administrator.
 - There is no password reset, account deletion or role change in this version. A student who forgot the password needs a new account;
   their old data cannot be moved.
 - Administrators never see students' decks, cards or materials.
