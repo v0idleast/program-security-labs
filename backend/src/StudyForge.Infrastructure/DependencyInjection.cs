@@ -34,7 +34,7 @@ public static class DependencyInjection
     public const string ConnectionStringName = "Default";
 
     /// <summary>Rounds of the password hash, as OWASP recommends for PBKDF2 with HMAC-SHA512.</summary>
-    public const int PasswordRounds = 210_000;
+    public const int PasswordRounds = 220_000;
 
     /// <param name="services">The container.</param>
     /// <param name="configuration">Application configuration.</param>

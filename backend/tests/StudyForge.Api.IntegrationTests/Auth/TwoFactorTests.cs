@@ -240,13 +240,13 @@ public sealed class TwoFactorTests : IDisposable
     public async Task Passwords_AreHashedWithTheConfiguredRounds_AndOlderHashesAreReplacedAtSignIn()
     {
         var student = await StudentClient.RegisterAsync(_app);
-        (await HashAsync(student.UserId)).Should().Match<(int Prf, int Rounds)>(h => h.Prf == 2 && h.Rounds == 210_000);
+        (await HashAsync(student.UserId)).Should().Match<(int Prf, int Rounds)>(h => h.Prf == 2 && h.Rounds == 220_000);
 
         await HashAsync(student.UserId, new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser(), AuthApi.Password));
         (await HashAsync(student.UserId)).Rounds.Should().Be(100_000);
 
         (await _app.CreateClient().LoginAsync(student.Email)).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await HashAsync(student.UserId)).Rounds.Should().Be(210_000);
+        (await HashAsync(student.UserId)).Rounds.Should().Be(220_000);
     }
 
     /// <summary>Reads algorithm (2 = HMAC-SHA512) and rounds from the header of the stored hash, after replacing it when one is given.</summary>

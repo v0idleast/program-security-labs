@@ -29,7 +29,7 @@ later; they need HTTPS outside `localhost`.
 
 | Secret | Stored as | Reason |
 |---|---|---|
-| Password | PBKDF2 with HMAC-SHA512, 210 000 rounds (recommended by OWASP), own salt; ASP.NET Core Identity | slow on purpose; no 72-byte limit as in bcrypt, so a long password counts completely |
+| Password | PBKDF2 with HMAC-SHA512, 220 000 rounds (recommended by OWASP), own salt; ASP.NET Core Identity | slow on purpose; no 72-byte limit as in bcrypt, so a long password counts completely |
 | TOTP secret | encrypted with ASP.NET Core Data Protection; the keys are outside the database | it must be readable to compute codes, so it cannot be a hash |
 | Recovery codes, refresh tokens | SHA-256 | random values of about 49 and 256 bits cannot be guessed from a dictionary, so a fast hash is enough |
 
