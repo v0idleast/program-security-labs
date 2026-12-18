@@ -1,6 +1,6 @@
 # Threat model
 
-Version 1.1, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
+Version 1.2, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
 
 ## 1. Scope
 
@@ -154,47 +154,49 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-25 | P2/D | A1 | Wrong passwords are sent on purpose to keep somebody's account locked | Price of the protection against guessing; a lock lasts 15 min and open sessions go on | Accepted | – |
 | T-26 | P2/E | A2 | A student makes themself administrator | No request changes a role; administrators come only from the server's environment (`Registering_NeverGivesAnotherRole`) | Mitigated | – |
 | T-27 | P3/D, F4/D | A6 | A prepared file (archive bomb, endless nesting) stops the server | Reading in a child process with limits of time and memory (`HostileDocumentsTests`) | Mitigated | – |
-| T-28 | P3/T, P3/I, P3/E, F4/I | A6 | An error in the PDF or Word library lets a file run code | The reader gets no environment variables and no keys, but it runs under the server's computer account and could open the database | Partial | SR-09 |
+| T-28 | P3/T, P3/I, P3/E, F4/I | A6 | An error in the PDF or Word library lets a file run code | The reader gets no environment variables and no keys, but it runs under the server's computer account and could open the database and the key file | Partial | SR-09 |
 | T-29 | P4/S, F5/TI | A5 | Another program takes the port of Ollama, receives lecture text and returns false cards | Only a program already running on this computer can do it; cards are checked and stay drafts | Accepted | – |
 | T-30 | P4/T | A6 | Instructions hidden in a lecture make the model write false or unwanted cards | Text is marked as data and cannot close its markers, answers are validated (`CardPromptBuilderTests`, `CardAnswerParserTests`). A believable wrong fact can pass; the student checks every draft | Accepted | – |
 | T-31 | P4/R | A2 | It is unclear whether a card was written by a model, by rules or by a person | The origin is stored with the card and survives editing (`CardSourceTests`) | Mitigated | – |
 | T-32 | P4/I, F5/I | A5 | Lecture text leaves the computer through a remote address or a cloud model | The server does not start with an address outside this computer or a cloud model (`AiSettingsTests`); the paid service needs a setting, a switch and a key | Mitigated | – |
 | T-33 | P4/D, F5/D | A2 | The model is missing, busy or too slow | Time limit, one request at a time, then rules make the cards (`WhenTheAiIsUnavailable_RulesDoTheRest_AndTheReasonIsKept`) | Mitigated | – |
-| T-34 | D1/I, D2/I, F6/I, F7/I | A5 | Another account of the same computer reads the database or the uploaded files | The files are created with the usual rights of the system (0644), which let other accounts read them | Open | SR-10 |
-| T-35 | D1/I, D2/I, D3/I, F9/I | A5 | A stolen disk or copy shows emails, password hashes and lecture texts | Passwords and refresh tokens are only hashes. Everything else is plain; encryption depends on the disk of the operator | Partial | SR-11 |
+| T-34 | D1/I, D2/I, F6/I, F7/I | A5 | Another account of the same computer reads the database or the uploaded files | Everything the server creates is for its owner only (0600 / 0700), older files are closed at the start (`NewFiles_AreForTheirOwnerOnly`) | Mitigated | – |
+| T-35 | D1/I | A5 | A stolen disk shows the emails, cards and extracted texts in the database | SQLite has no encryption of its own, and the server would need the key on the same computer. The policy requires disk encryption (SEC-6.8); passwords and tokens are only hashes | Accepted | – |
+| T-52 | D2/I, D3/I, F9/I | A5 | Somebody reads a stolen backup or copied uploads | AES-256-GCM with keys that are not stored with them (`ABackup_ComesBackComplete_AndShowsNothing`, `StoredFiles_AreUnreadableOnTheDisk_AndExchangedOnesAreRefused`) | Mitigated | – |
 | T-36 | D1/I, D3/I | A5 | Deleted texts can still be read in copies made before updates or in unused pages of the database file | Deletion removes the text from all tables (`HistoryRetentionTests`), but old copies are never deleted and free pages are not overwritten | Open | SR-12 |
 | T-37 | D1/D, F6/D | A5 | The database is damaged by an interrupted update | Copy before the update, automatic restore, one server at a time (`MigrationTests`) | Mitigated | – |
-| T-38 | D2/T, F7/T | A5 | An uploaded file or a backup is changed on the disk and nobody notices | Only its size is stored, not a checksum | Open | SR-13 |
+| T-38 | D2/T, F7/T | A5 | An uploaded file is changed or exchanged on the disk and nobody notices | Its tag and name are checked before it is read (`StoredFiles_AreUnreadableOnTheDisk_AndExchangedOnesAreRefused`) | Mitigated | – |
 | T-39 | D2/I | A2 | A prepared file name leads outside the upload folder | The server makes the names itself and refuses other paths (`InvalidKeys_AreRefused`) | Mitigated | – |
 | T-40 | D2/D, F7/D | A2 | Uploads fill the disk | 10 MB per file, 500 MB per student (`Upload_BeyondTheStorageLimit_IsRefusedWithoutStoringTheFile`); one person can register many accounts | Partial | SR-08 |
-| T-41 | D3/T, F9/T | A5 | A backup is damaged or altered and is used for a restore | The manual describes a check of the database structure; nothing proves that the copy is the one that was made | Open | SR-13 |
-| T-42 | D3/D, F9/D | A5 | The disk fails and there is no recent backup | The procedure is described and was tried once, but it is done by hand and nothing reminds of it | Open | SR-14 |
+| T-41 | D3/T, F9/T | A5 | A backup is damaged or altered and is used for a restore | Every part is authenticated and listed in an encrypted table of contents; all is checked before anything is written (`AChangedOrIncompleteBackup_IsRefused_AndNothingIsWritten`) | Mitigated | – |
+| T-42 | D3/D, F9/D | A5 | The disk fails and there is no recent backup | One command makes and checks a backup, also while the server runs; a restore after a total loss was tried. Nothing starts it regularly | Partial | SR-14 |
 | T-43 | D4/I, D5/I, F8/I | A7 | A signing key or password gets into the repository or a file that others can read | Secrets come from the environment, local files are in `.gitignore`, the history was searched once. No automatic search before a commit | Partial | SR-05 |
 | T-44 | D5/T, F10/T | A7 | A change reaches `main` without review or passing tests | Policy rule V-2 and CI on every pull request; GitHub does not enforce it for a private repository of a free account | Partial | SR-04 |
 | T-45 | F3/TI | A1 | The server is opened to a network without HTTPS and traffic is read or changed | It listens on this computer only and the manual requires HTTPS for anything else, but the program does not check it | Partial | SR-15 |
 | T-46 | F3/T | A1 | A foreign website makes the browser send a request in the student's name | Requests need a token from the page's memory; the cookie is SameSite=Strict and limited to `/api/auth` (`Register_CreatesStudent_ReturnsAccessToken_AndSetsHardenedRefreshCookie`) | Mitigated | – |
 | T-47 | F3/T | A1 | A foreign site points its own name at this computer and talks to the API as if it were local | It still has no token, but the server answers to any host name (`AllowedHosts` is `*`) | Partial | SR-06 |
 | T-48 | E1/S, E2/S, P2/S | A1 | Somebody who knows the password tries out codes or uses a code they saw | Wrong codes count towards the lock and the right password does not clear the count; every code works once, also for simultaneous requests (`FiveWrongCodes_LockTheAccount_EvenWithTheRightPasswordInBetween`, `TheSameCodeTwiceAtOnce_GivesOneSession`) | Mitigated | – |
-| T-49 | D1/I, D3/I | A5 | The secrets of the second factor are read from a copy of the database | The secret is encrypted with keys outside the database, recovery codes are hashes (`TurningItOn_EndsOtherSessions_AndStoresNothingReadable`) | Mitigated | – |
-| T-50 | P2/D | A2 | The phone or the encryption keys are lost and the owner cannot sign in any more | Ten recovery codes that do not need the keys; an administrator can reset the second factor (`AnAdministrator_HelpsSomebodyWhoLostEverything_ButNotThemselves`) | Mitigated | – |
+| T-49 | D1/I, D3/I | A5 | The secrets of the second factor are read from a copy of the database | They are encrypted with a key outside the database and bound to the account, recovery codes are hashes (`ATwoFactorSecret_WorksOnlyForItsAccount`) | Mitigated | – |
+| T-50 | P2/D | A2 | The phone or the key file is lost and the owner cannot sign in any more | Ten recovery codes that do not need the key file; an administrator can reset the second factor (`AnAdministrator_HelpsSomebodyWhoLostEverything_ButNotThemselves`) | Mitigated | – |
 | T-51 | P2/E | A4 | An administrator removes the second factor of somebody to take over their account | The password is still needed and not known to administrators; the sessions end and the audit log names the administrator (same test) | Mitigated | – |
+| T-53 | D4/I, F8/I | A5 | The master key is read and opens backups and uploads | Own file with rights 0600, refused when others can read it, never in a backup or a log; it can be replaced (`TheKeyFile_IsForItsOwnerOnly_AndADamagedOneIsRefusedWithoutQuotingIt`, `AfterReplacingTheMasterKey_CodesAndUploadsStillWork`) | Mitigated | – |
+| T-54 | D4/D | A5 | The key file is lost and nobody can read uploads and backups any more | The server stops instead of making a new key, and every backup reminds of a separate copy (`AMissingKeyFile_IsNotReplacedWhenThereAreEncryptedData`). Without a copy the data are gone: the price of encryption | Accepted | – |
 
 | Status | Threats |
 |---|---|
-| Mitigated | 24 |
+| Mitigated | 29 |
 | Partial | 13 |
-| Open | 8 |
-| Accepted | 6 |
-| **Total** | **51** |
+| Open | 4 |
+| Accepted | 8 |
+| **Total** | **54** |
 
-T-09, T-10, T-17, T-22, T-24, T-34, T-36 and T-47 were also checked on 2026-12-18 on a running server with a throwaway database: no security headers; any
+T-09, T-10, T-17, T-22, T-24, T-36 and T-47 were also checked on 2026-12-18 on a running server with a throwaway database: no security headers; any
 host name is answered; after nine failed sign-ins and one registration from one address everybody else is refused for the rest of the
-minute, and the log says nothing about it; the log holds the first administrator's email; database and uploads can be read by other
-accounts of the computer; text of a deleted deck is still in the database file.
+minute, and the log says nothing about it; the log holds the first administrator's email; text of a deleted deck is still in the database file.
 
 ## 6. Coverage
 
-Every pair of element and category that applies was considered: 82 pairs, 63 with at least one threat. Numbers are threat ids; "–" is
+Every pair of element and category that applies was considered: 82 pairs, 64 with at least one threat. Numbers are threat ids; "–" is
 explained below, "·" does not apply to the type.
 
 | Element | S | T | R | I | D | E |
@@ -212,9 +214,9 @@ explained below, "·" does not apply to the type.
 | Element | S | T | R | I | D | E |
 |---|---|---|---|---|---|---|
 | D1 | · | 05 | · | 34, 35, 36, 49 | 37 | · |
-| D2 | · | 38 | · | 34, 35, 39 | 40 | · |
-| D3 | · | 41 | · | 35, 36, 49 | 42 | · |
-| D4 | · | 05 | · | 43 | – | · |
+| D2 | · | 38 | · | 34, 52, 39 | 40 | · |
+| D3 | · | 41 | · | 52, 36, 49 | 42 | · |
+| D4 | · | 05 | · | 43, 53 | 54 | · |
 | D5 | · | 44 | · | 43 | – | · |
 | F1 | · | 16 | · | – | – | · |
 | F2 | · | – | · | – | – | · |
@@ -223,8 +225,8 @@ explained below, "·" does not apply to the type.
 | F5 | · | 29 | · | 29, 32 | 33 | · |
 | F6 | · | 05 | · | 34 | 37 | · |
 | F7 | · | 38 | · | 34 | 40 | · |
-| F8 | · | 05 | · | 43 | – | · |
-| F9 | · | 41 | · | 35 | 42 | · |
+| F8 | · | 05 | · | 43, 53 | – | · |
+| F9 | · | 41 | · | 52 | 42 | · |
 | F10 | · | 44 | · | – | – | · |
 | F11 | · | 08 | · | – | – | · |
 
@@ -236,7 +238,6 @@ explained below, "·" does not apply to the type.
 | P3/S | started only by the server, no address to connect to |
 | P3/R | acts only on request of the server, which records the result |
 | P4/E | its answer is read as data and never executed |
-| D4/D | settings can be written again; a new key only signs everybody out |
 | D5/D | every clone holds the whole history |
 | F1/I | between a person and their own screen |
 | F1/D | affects only the person's own browser |
@@ -252,8 +253,8 @@ explained below, "·" does not apply to the type.
 
 ## 7. Security requirements
 
-They come from the partial and open threats and, for SR-16, from the privacy policy. SR-01 and SR-02 are implemented
-(see [access control](ACCESS_CONTROL.md)); the others are planned.
+They come from the partial and open threats and, for SR-16, from the privacy policy. Those marked **done** are
+described in [access control](ACCESS_CONTROL.md) and [cryptography](CRYPTOGRAPHY.md).
 
 | ID | Priority | Requirement | Threats | Verification | State |
 |---|---|---|---|---|---|
@@ -266,10 +267,10 @@ They come from the partial and open threats and, for SR-16, from the privacy pol
 | SR-07 | High | Write structured security events (sign-in failures, refused access, token reuse) without emails, names or texts | T-17, T-22 | test of events and of their content | planned |
 | SR-08 | Medium | Limit requests per account as well as per address, trust the address sent by the local web server, and stop uploads when little disk space is left | T-23, T-24, T-40 | test with two users behind one proxy | planned |
 | SR-09 | Medium | Run the document reader without access to the database and the upload folder | T-28 | a test reader that tries to open the database fails | planned |
-| SR-10 | High | Create the database, the upload folder and copies with rights for the owner only (0600 / 0700) | T-34 | test of the rights | planned |
-| SR-11 | High | Define what is encrypted, with which key and where the key is kept; encrypt backups | T-35 | a backup cannot be read without the key | planned |
+| SR-10 | High | Create the database, the upload folder and copies with rights for the owner only (0600 / 0700) | T-34 | test of the rights | **done** |
+| SR-11 | High | Define what is encrypted, with which key and where the key is kept; encrypt backups | T-52 | a backup cannot be read without the key | **done** |
 | SR-12 | Medium | Delete old copies after a set time and overwrite deleted data in the database file | T-36 | test: deleted text is not found in the file | planned |
-| SR-13 | High | Store SHA-256 of every uploaded file and a signed or keyed checksum list for every backup; check them before use | T-38, T-41 | test with a changed byte | planned |
+| SR-13 | High | Protect every uploaded file and every backup with a checksum that needs a key; check it before use | T-38, T-41 | test with a changed byte | **done** |
 | SR-14 | High | Make backups by a script on a schedule and prove the restore by a drill | T-42 | record of the drill | planned |
 | SR-15 | Medium | Refuse to start on an outside address without HTTPS unless the operator confirms a proxy | T-45 | test of the start | planned |
 | SR-16 | Medium | Let a user delete their account with all content and download their data | Privacy policy, 7 | test: nothing of the account is left except numbers without a person | planned |
@@ -283,3 +284,4 @@ is to be used, and after every security incident. When a requirement is implemen
 |---|---|
 | 1.0 | first model, 47 threats |
 | 1.1 | two-factor sign-in and password change: T-01 mitigated, T-48 to T-51 added, SR-01 and SR-02 done |
+| 1.2 | encryption, backups, rights of files: T-34, T-38, T-41 mitigated, T-35 divided (T-52), T-53 and T-54 added, SR-10, SR-11 and SR-13 done |

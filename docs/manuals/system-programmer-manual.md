@@ -157,51 +157,33 @@ sqlite3 backend/src/StudyForge.Api/studyforge.db "SELECT MigrationId FROM __EFMi
 
 ### 5.3 Backup
 
-All data is the database (three files) plus the upload folder. If somebody uses two-factor sign-in, also copy `~/.aspnet/DataProtection-Keys`, but keep it in
-another place than the backup: it decrypts their app keys.
-
-**Offline backup** (recommended, server stopped):
+One command makes one encrypted file with the database and all uploads, reads it back and checks it. The server may go on running.
 
 ```bash
-BACKUP="../studyforge-backup-$(date +%Y-%m-%d-%H%M%S)"
-mkdir -p "$BACKUP"
-cp backend/src/StudyForge.Api/studyforge.db* "$BACKUP"/
-[ -d backend/src/StudyForge.Api/uploads ] && cp -R backend/src/StudyForge.Api/uploads "$BACKUP"/
+cd backend
+dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups
 ```
 
-**Online backup** (server running): SQLite's backup command takes a consistent copy even while the server writes:
+Relative paths are resolved against the folder the program runs in, so use absolute ones. Check an older backup with `--verify-backup <file>`.
 
-```bash
-BACKUP="../studyforge-backup-$(date +%Y-%m-%d-%H%M%S)"
-mkdir -p "$BACKUP"
-sqlite3 backend/src/StudyForge.Api/studyforge.db ".backup '$BACKUP/studyforge.db'"
-[ -d backend/src/StudyForge.Api/uploads ] && cp -R backend/src/StudyForge.Api/uploads "$BACKUP"/
-```
+**The key file is not part of the backup.** Copy `~/.studyforge/master.key` once, and again after every `--rotate-key`, to another place, for example
+a password manager. Without it nobody can read the backup; whoever has both can read everything.
 
-A file uploaded during the copy may be missing from the backup; its material then reports *The uploaded file is missing* after a restore.
-
-Check a backup:
-
-```bash
-sqlite3 "$BACKUP/studyforge.db" "PRAGMA integrity_check;"   # prints: ok
-```
-
-Backups contain personal data (emails, password hashes, lecture texts): store them where only you can read them.
+After an update from a version that stored uploads in clear, stop the server and run `--encrypt-uploads` once.
 
 ### 5.4 Restore
 
-Stop the server, then:
+A restore never overwrites data. Stop the server, put the key file in its place and move what is left of the old data away:
 
 ```bash
-rm -f backend/src/StudyForge.Api/studyforge.db backend/src/StudyForge.Api/studyforge.db-wal backend/src/StudyForge.Api/studyforge.db-shm
-rm -rf backend/src/StudyForge.Api/uploads
-cp "$BACKUP"/studyforge.db* backend/src/StudyForge.Api/
-[ -d "$BACKUP"/uploads ] && cp -R "$BACKUP"/uploads backend/src/StudyForge.Api/
-./scripts/run-dev.sh
+cd backend
+mkdir -p ../old-data
+mv src/StudyForge.Api/studyforge.db* src/StudyForge.Api/uploads ../old-data/
+dotnet run --project src/StudyForge.Api -- --restore ~/studyforge-backups/studyforge-20261218T180000000.sfbackup
 ```
 
-Delete the `-wal` and `-shm` files of the current database before copying: a stale journal must never be combined with another database
-file. A backup made by an older version is migrated at the start (after its own safety copy).
+Everything is checked before the first byte is written. A backup made by an older version is migrated at the next start. Delete `old-data` when the
+restored system works.
 
 ### 5.5 Recovery
 

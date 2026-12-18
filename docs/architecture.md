@@ -498,7 +498,7 @@ stopped. Only one server may use a database at a time.
 | Student ↔ student | Every query of decks, cards, materials, jobs, quizzes and statistics filters by the current user; somebody else's id answers **404** (not 403), so ids reveal nothing. Tested for all 70 operations |
 | Student ↔ group | Only members see a group; shared decks expose accepted card content only |
 | Student ↔ administrator | Administrators see accounts and usage but never decks, cards or materials of others; `/api/admin/*` requires the `Admin` role |
-| API ↔ uploaded files | Server-generated storage keys, path traversal refused, content-based format detection, size and storage limits |
+| API ↔ uploaded files | Server-generated storage keys, path traversal refused, content-based format detection, size and storage limits; files are encrypted (AES-256-GCM) and checked before they are read |
 | API ↔ hostile documents | PDF/DOCX parsed in a child process with time and memory limits and an empty environment |
 | API ↔ AI model | Ollama only at a loopback address, only approved local models (cloud model names refused), prompt and answer treated as untrusted |
 | API ↔ paid cloud | Claude needs provider setting, explicit switch and a key in the environment; never a fallback |

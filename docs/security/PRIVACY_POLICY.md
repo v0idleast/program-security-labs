@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 1.1, 2026-12-18. For everybody who has an account in a StudyForge installation.
+Version 1.2, 2026-12-18. For everybody who has an account in a StudyForge installation.
 
 ## 1. In short
 
@@ -47,7 +47,7 @@ Please do not upload texts with personal data of other people. The program canno
 | You | all your content |
 | Members of your group | your display name, the date you joined, the number of your reviews this week, your streak, and accepted cards of decks you shared |
 | Administrator | your name, email, date of registration, state of the account, number of generated cards and the audit log; **not** your decks, cards, texts or results |
-| Operator | technically everything, because the files are on their computer; they are not encrypted by StudyForge |
+| Operator | technically everything, because the files are on their computer; uploaded files and backups are encrypted, but the operator holds the key |
 
 ## 6. Transfer to others
 
@@ -78,7 +78,7 @@ Decks you export, and copies that other members made of your shared decks, are o
 ## 8. How data are protected
 
 Salted password hashes, lock after repeated failures, short sessions that can be ended at once, strict separation of users, checks of uploaded
-files, no texts in logs. The operator keeps the computer and the backups safe. Details are in the internal security documents.
+files, no texts in logs, encrypted uploads and backups, files closed to other accounts of the computer. The operator keeps the computer and the backups safe. Details are in the internal security documents.
 
 ## 9. Your choices
 

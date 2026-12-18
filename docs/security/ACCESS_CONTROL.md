@@ -30,7 +30,7 @@ later; they need HTTPS outside `localhost`.
 | Secret | Stored as | Reason |
 |---|---|---|
 | Password | PBKDF2 with HMAC-SHA512, 220 000 rounds (recommended by OWASP), own salt; ASP.NET Core Identity | slow on purpose; no 72-byte limit as in bcrypt, so a long password counts completely |
-| TOTP secret | encrypted with ASP.NET Core Data Protection; the keys are outside the database | it must be readable to compute codes, so it cannot be a hash |
+| TOTP secret | AES-256-GCM, bound to the account; the key is [outside the database](CRYPTOGRAPHY.md) | it must be readable to compute codes, so it cannot be a hash |
 | Recovery codes, refresh tokens | SHA-256 | random values of about 49 and 256 bits cannot be guessed from a dictionary, so a fast hash is enough |
 
 **Rules**
@@ -51,7 +51,7 @@ later; they need HTTPS outside `localhost`.
 | Phone and recovery codes | an administrator resets the second factor; the password is still needed, the action is in the audit log |
 | An administrator's phone and codes | another administrator resets it; keep two administrators |
 | Password | no way back in this version |
-| Data protection keys (database moved to another computer) | recovery codes still work; copy the keys together with a backup |
+| Key file (database moved to another computer) | recovery codes still work; put the copy of the key file back |
 
 ## 3. Access control
 

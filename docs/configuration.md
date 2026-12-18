@@ -16,6 +16,7 @@ committed file; `appsettings.*.local.json` and `.env*` are ignored by Git for lo
 - [Hosting](#hosting)
 - [Database](#database)
 - [Authentication and security](#authentication-and-security)
+- [Encryption](#encryption)
 - [First administrator](#first-administrator)
 - [Reviews](#reviews)
 - [Study materials and storage](#study-materials-and-storage)
@@ -66,8 +67,13 @@ openssl rand -base64 48
 Fixed security rules (not configurable): passwords 8–128 characters with a letter and a digit and not on the list of frequent ones, hashed by ASP.NET Core Identity; 5 wrong
 passwords or codes lock an account for 15 minutes; refresh cookie `HttpOnly`, `SameSite=Strict`, path `/api/auth`, `Secure` over HTTPS.
 
-The keys of two-factor sign-in are encrypted with ASP.NET Core Data Protection. Its key files lie in `~/.aspnet/DataProtection-Keys` of the computer
-account that runs the server. Copy them together with a backup, but keep them apart from it: without them only recovery codes work.
+## Encryption
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Encryption:KeyFile` / `Encryption__KeyFile` | `~/.studyforge/master.key` | File with the master key for uploads, authenticator secrets and backups. Made at the first start, rights 0600. Keep it outside the data folder and keep a copy apart from the backups |
+
+Details and commands: [cryptographic strategy](security/CRYPTOGRAPHY.md).
 
 ## First administrator
 

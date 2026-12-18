@@ -91,7 +91,10 @@ Backup and restore: [operator manual](manuals/operator-manual.md#6-backup-and-re
 | "Turn on two-factor sign-in first" under Admin | Administrators need a second factor | Account → Two-factor sign-in → Turn on |
 | Right code is refused | The clock of the phone or the computer is wrong, or the code was already used | Set the time automatically; wait for the next code |
 | Phone lost | | Sign in with a recovery code; without one an administrator uses *Reset two-factor* |
-| No code works after moving the database to another computer | The data protection keys were not copied | Copy `~/.aspnet/DataProtection-Keys`, or use a recovery code |
+| No code works after moving the database to another computer | The key file was not copied | Put the copy of `~/.studyforge/master.key` in place, or use a recovery code |
+| *The key file … is missing* at the start | Encrypted files exist, but not their key | Put your copy of the key file back. There is no other way to read them |
+| *Other accounts of this computer can read the key file* | Its rights were changed | Run the `chmod 600` command from the message |
+| *The stored file was damaged or changed on the server* | The file was changed on the disk, or comes from a version before encryption | After an update: `--encrypt-uploads`; otherwise upload it again |
 | Administrator password lost | No password reset exists | Seed another administrator with a new email, as above |
 | Seeding did nothing; log says the email already has an account | Existing accounts are never promoted | Use an email without an account |
 

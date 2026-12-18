@@ -276,28 +276,17 @@ ConnectionStrings__Default="Data Source=/tmp/studyforge-ef.db" dotnet ef migrati
   --project src/StudyForge.Infrastructure --startup-project src/StudyForge.Api --output-dir Persistence/Migrations
 ```
 
-**Backup.** All data is in the database file (with its `-wal` and `-shm` companions) and the upload folder, both in
-`backend/src/StudyForge.Api` by default. Stop StudyForge (Ctrl+C), then from the repository root:
+**Backup.** One command makes one encrypted file with the database and all uploads, also while StudyForge runs:
 
 ```bash
-BACKUP="../studyforge-backup-$(date +%Y-%m-%d-%H%M%S)"   # next to the repository folder
-mkdir -p "$BACKUP"
-cp backend/src/StudyForge.Api/studyforge.db* "$BACKUP"/
-[ -d backend/src/StudyForge.Api/uploads ] && cp -R backend/src/StudyForge.Api/uploads "$BACKUP"/
-ls -l "$BACKUP"
+(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups)
 ```
 
-**Restore.** Stop StudyForge, then (with `BACKUP` set to the folder to restore):
+Keep a copy of the key file `~/.studyforge/master.key` in another place: a backup cannot be read without it.
 
-```bash
-rm -f backend/src/StudyForge.Api/studyforge.db backend/src/StudyForge.Api/studyforge.db-wal backend/src/StudyForge.Api/studyforge.db-shm
-rm -rf backend/src/StudyForge.Api/uploads
-cp "$BACKUP"/studyforge.db* backend/src/StudyForge.Api/
-[ -d "$BACKUP"/uploads ] && cp -R "$BACKUP"/uploads backend/src/StudyForge.Api/
-```
-
-Start StudyForge again. Restoring a backup from an older version is fine: it is migrated at the start. More, including a backup while the
-server runs: [operator manual](docs/manuals/operator-manual.md#6-backup-and-restoration).
+**Restore** with `--restore <file>` into an empty place; existing data are never overwritten. Steps:
+[operator manual](docs/manuals/operator-manual.md#6-backup-and-restoration). What is encrypted and why:
+[cryptographic strategy](docs/security/CRYPTOGRAPHY.md).
 
 ## Import and export
 

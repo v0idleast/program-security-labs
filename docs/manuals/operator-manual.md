@@ -141,55 +141,43 @@ Typical uses:
 
 ## 6. Backup and restoration
 
-Everything is in the database files and the upload folder (by default in `backend/src/StudyForge.Api/`):
-`studyforge.db`, `studyforge.db-wal`, `studyforge.db-shm` and `uploads/`.
+A backup is one encrypted file with the database and all uploaded files. It can be made while StudyForge runs.
 
 ### Make a backup
 
-With StudyForge stopped (most reliable):
-
 ```bash
-BACKUP="../studyforge-backup-$(date +%Y-%m-%d-%H%M%S)"
-mkdir -p "$BACKUP"
-cp backend/src/StudyForge.Api/studyforge.db* "$BACKUP"/
-[ -d backend/src/StudyForge.Api/uploads ] && cp -R backend/src/StudyForge.Api/uploads "$BACKUP"/
-ls -l "$BACKUP"
+(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups)
 ```
 
-While StudyForge runs (needs the `sqlite3` tool, standard on macOS):
+The command reads the new file back and checks it. Check an older one with `--verify-backup <file>`. Keep several generations (e.g. the last 7
+daily and 4 weekly), at least one on another disk.
 
-```bash
-BACKUP="../studyforge-backup-$(date +%Y-%m-%d-%H%M%S)"
-mkdir -p "$BACKUP"
-sqlite3 backend/src/StudyForge.Api/studyforge.db ".backup '$BACKUP/studyforge.db'"
-[ -d backend/src/StudyForge.Api/uploads ] && cp -R backend/src/StudyForge.Api/uploads "$BACKUP"/
-```
+**Copy the key file too**, once and after every `--rotate-key`: `~/.studyforge/master.key`. Keep it apart from the backups, for example in a password
+manager. Without it a backup cannot be read by anybody; whoever has both can read everything.
 
-Verify it: `sqlite3 "$BACKUP/studyforge.db" "PRAGMA integrity_check;"` prints `ok`.
-
-Keep several generations (e.g. the last 7 daily and 4 weekly), at least one on another disk, readable only by you: backups contain
-emails, password hashes and lecture texts.
-
-The server also copies the database automatically before every schema update (`studyforge-backup-<time>-<version>.db` next to it). These
-copies are not a replacement for your own backups and are never deleted automatically; remove old ones while the server is stopped.
+The server also copies the database automatically before every schema update (`studyforge-backup-<time>-<version>.db` next to it). These copies are not
+encrypted, are no replacement for your own backups and are never deleted automatically; remove old ones while the server is stopped.
 
 ### Restore
 
 1. Stop StudyForge (Ctrl+C) and check that port 5080 is free.
-2. Keep the current state in case you need it: copy the current files somewhere else, as for a backup.
-3. Replace the data, with `BACKUP` set to the folder to restore:
+2. Make sure that the key file is in its place.
+3. Move the present data away; a restore never overwrites anything:
 
    ```bash
-   rm -f backend/src/StudyForge.Api/studyforge.db backend/src/StudyForge.Api/studyforge.db-wal backend/src/StudyForge.Api/studyforge.db-shm
-   rm -rf backend/src/StudyForge.Api/uploads
-   cp "$BACKUP"/studyforge.db* backend/src/StudyForge.Api/
-   [ -d "$BACKUP"/uploads ] && cp -R "$BACKUP"/uploads backend/src/StudyForge.Api/
+   mkdir -p old-data
+   mv backend/src/StudyForge.Api/studyforge.db* backend/src/StudyForge.Api/uploads old-data/
    ```
 
-4. Start StudyForge and check the health and a few accounts.
+4. Restore. Everything is checked before the first byte is written:
 
-Always remove the old `-wal` and `-shm` files before copying a database back. Changes made after the backup are lost; students may need to
-sign in again.
+   ```bash
+   (cd backend && dotnet run --project src/StudyForge.Api -- --restore ~/studyforge-backups/studyforge-20261218T180000000.sfbackup)
+   ```
+
+5. Start StudyForge, check the health and a few accounts, then delete `old-data`.
+
+Changes made after the backup are lost; students may need to sign in again.
 
 ## 7. Import and export support
 

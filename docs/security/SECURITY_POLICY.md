@@ -1,6 +1,6 @@
 # Security policy
 
-Version 1.1, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
+Version 1.2, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
 
 ## 1. Purpose
 
@@ -68,8 +68,10 @@ In a small installation one person can be developer, operator and administrator 
 | SEC-6.3 | The signing key has at least 32 random bytes; outside development the server does not start without it | start of the server |
 | SEC-6.4 | A key or password that may have been seen by others is replaced the same day | record of the incident |
 | SEC-6.5 | Before every change of the database structure a copy is made and restored after a failure | `MigrationTests` |
-| SEC-6.6 | Data files and backups can be read only by the operator's computer account | rights of the files **→ SR-10, SR-11** |
-| SEC-6.7 | Uploaded files and backups have checksums that are verified before use | **→ SR-13** |
+| SEC-6.6 | Data files and backups can be read only by the operator's computer account | `NewFiles_AreForTheirOwnerOnly` |
+| SEC-6.7 | Uploaded files and backups are encrypted and checked before use | `EncryptionTests`, `BackupTests` |
+| SEC-6.8 | The disk of the computer that runs StudyForge is encrypted | operator (FileVault, LUKS, BitLocker) |
+| SEC-6.9 | A copy of the key file is kept apart from the backups; the master key is replaced yearly and after any suspicion | operator's record |
 
 ## 7. Secure implementation
 
@@ -108,7 +110,7 @@ In a small installation one person can be developer, operator and administrator 
 
 | ID | Rule | How it is checked |
 |---|---|---|
-| SEC-7.15 | Only standard algorithms from .NET libraries are used; own algorithms are forbidden | review |
+| SEC-7.15 | Only standard algorithms from .NET libraries are used; own algorithms are forbidden. Encryption is always authenticated | review, `EveryChangedByte_IsNoticed` |
 | SEC-7.16 | Random values for tokens, codes and keys come from the cryptographic generator | review, search for `new Random` |
 | SEC-7.17 | Outside one computer StudyForge works only behind HTTPS | **→ SR-15** |
 
@@ -173,7 +175,7 @@ Rules marked **→ SR-…** are planned work, not exceptions; their order is giv
 
 ## 12. Related documents
 
-[Threat model](THREAT_MODEL.md) · [Access control](ACCESS_CONTROL.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
+[Threat model](THREAT_MODEL.md) · [Access control](ACCESS_CONTROL.md) · [Cryptography](CRYPTOGRAPHY.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
 [Architecture](../architecture.md#security-boundaries-and-data-isolation) ·
 [Security-sensitive configuration](../manuals/system-programmer-manual.md#10-security-sensitive-configuration) ·
 [Hardening report](../hardening-report.md)
