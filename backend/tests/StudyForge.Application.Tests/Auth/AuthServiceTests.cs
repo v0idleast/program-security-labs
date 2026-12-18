@@ -15,11 +15,15 @@ public sealed class AuthServiceTests
     private readonly FakeAccountStore _accounts = new();
     private readonly InMemoryRefreshTokens _tokens = new();
     private readonly InMemoryAuditLog _audit = new();
+    private readonly FakeChallenges _challenges = new();
+    private readonly InMemoryTwoFactors _twoFactors = new();
     private readonly AuthService _service;
 
     public AuthServiceTests()
     {
-        _service = new AuthService(_accounts, new FakeIssuer(_clock), _tokens, new RefreshTokenSettings(TimeSpan.FromDays(7)), new AuditTrail(_audit, _clock), _clock);
+        var sessions = new SessionIssuer(new FakeIssuer(_clock), _tokens, new RefreshTokenSettings(TimeSpan.FromDays(7)), new TwoFactorSettings(), _clock);
+        _service = new AuthService(
+            _accounts, _tokens, sessions, _challenges, new SecondFactorVerifier(_twoFactors, _accounts, new PlainProtector(), _clock), new AuditTrail(_audit, _clock), _clock);
     }
 
     [Fact]
@@ -220,10 +224,134 @@ public sealed class AuthServiceTests
         RefreshTokenSecret.Hash(a).Should().Be(RefreshTokenSecret.Hash(a)).And.HaveLength(64).And.NotBe(RefreshTokenSecret.Hash(b));
     }
 
-    private Task<AuthResult> LoginAsync()
+    [Fact]
+    public async Task ARightPassword_IsOnlyHalfASignIn_WhenThereIsASecondFactor()
+    {
+        var (account, secret) = AddWithSecondFactor();
+
+        var result = await _service.LoginAsync(new LoginRequest(account.Email, account.Password), default);
+
+        result.Session.Should().BeNull();
+        _tokens.Saved.Should().BeEmpty("no session may exist before the code");
+        _audit.Entries.Should().BeEmpty();
+
+        var session = await _service.LoginWithCodeAsync(new TwoFactorLoginRequest(result.Challenge!.ChallengeToken, CodeNow(secret)), default);
+        session.User.Id.Should().Be(account.Id);
+        session.User.TwoFactorEnabled.Should().BeTrue();
+        _audit.Entries.Should().ContainSingle().Which.Details.Should().Be("With a one-time code.");
+    }
+
+    [Fact]
+    public async Task ACode_WorksOnce_EvenWithinItsTime()
+    {
+        var (account, secret) = AddWithSecondFactor();
+        var code = CodeNow(secret);
+        await SignInWithCodeAsync(account, code);
+
+        await FluentActions.Invoking(() => SignInWithCodeAsync(account, code)).Should().ThrowAsync<AuthenticationFailedException>().WithMessage("*already used*");
+
+        _clock.UtcNow += TimeSpan.FromSeconds(Totp.StepSeconds);
+        await SignInWithCodeAsync(account, CodeNow(secret));
+        _tokens.Saved.Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ARecoveryCode_WorksOnce_HoweverItIsTyped()
+    {
+        var (account, _) = AddWithSecondFactor("ABCDE-FGHJK", "KKKKK-22222");
+
+        await SignInWithCodeAsync(account, " abcdefghjk ");
+
+        _audit.Entries.Should().ContainSingle().Which.Details.Should().Be("With a recovery code.");
+        await FluentActions.Invoking(() => SignInWithCodeAsync(account, "ABCDE-FGHJK")).Should().ThrowAsync<AuthenticationFailedException>();
+        _twoFactors.Rows.Single().RecoveryCodeHashes.Should().ContainSingle("only the used one is gone");
+    }
+
+    [Fact]
+    public async Task WrongCodes_LockTheAccount_AndTheRightPasswordDoesNotResetTheCount()
+    {
+        var (account, secret) = AddWithSecondFactor();
+        for (var i = 0; i < 5; i++)
+        {
+            await FluentActions.Invoking(() => SignInWithCodeAsync(account, "000000")).Should().ThrowAsync<AuthenticationFailedException>();
+        }
+
+        account.LockedOut.Should().BeTrue();
+        await FluentActions.Invoking(() => SignInWithCodeAsync(account, CodeNow(secret))).Should().ThrowAsync<AuthenticationFailedException>().WithMessage("*Too many*");
+        _tokens.Saved.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task AChallenge_IsUselessAfterTheAccountChanged()
+    {
+        var (account, secret) = AddWithSecondFactor();
+        var challenge = (await _service.LoginAsync(new LoginRequest(account.Email, account.Password), default)).Challenge!;
+
+        account.Stamp = "stamp-2"; // e.g. the password was changed meanwhile
+        var act = () => _service.LoginWithCodeAsync(new TwoFactorLoginRequest(challenge.ChallengeToken, CodeNow(secret)), default);
+        await act.Should().ThrowAsync<AuthenticationFailedException>();
+
+        account.Stamp = "stamp-1";
+        account.IsBlocked = true;
+        await act.Should().ThrowAsync<AccessDeniedException>();
+        _tokens.Saved.Should().BeEmpty();
+    }
+
+    private (FakeAccount Account, byte[] Secret) AddWithSecondFactor(params string[] recoveryCodes)
+    {
+        var account = _accounts.Add("ann@uni.test", "secret123");
+        account.HasSecondFactor = true;
+        var secret = Totp.GenerateSecret();
+        var twoFactor = TwoFactorAuth.Start(account.Id, Convert.ToHexString(secret));
+        twoFactor.Enable(0, recoveryCodes.Select(RecoveryCode.Hash), _clock.UtcNow);
+        _twoFactors.Rows.Add(twoFactor);
+        return (account, secret);
+    }
+
+    private string CodeNow(byte[] secret) => Totp.CodeFor(secret, Totp.StepAt(_clock.UtcNow));
+
+    private async Task<AuthResult> SignInWithCodeAsync(FakeAccount account, string code)
+    {
+        // In the lock the password step fails first; the challenge of an earlier sign-in must not help either.
+        var challenge = _challenges.Issue(account.ToAccount());
+        if (!account.LockedOut)
+        {
+            challenge = (await _service.LoginAsync(new LoginRequest(account.Email, account.Password), default)).Challenge!;
+        }
+
+        return await _service.LoginWithCodeAsync(new TwoFactorLoginRequest(challenge.ChallengeToken, code), default);
+    }
+
+    private async Task<AuthResult> LoginAsync()
     {
         _accounts.Add("ann@uni.test", "secret123");
-        return _service.LoginAsync(new LoginRequest("ann@uni.test", "secret123"), default);
+        return (await _service.LoginAsync(new LoginRequest("ann@uni.test", "secret123"), default)).Session!;
+    }
+
+    private sealed class PlainProtector : ISecretProtector
+    {
+        public string Protect(byte[] secret) => Convert.ToHexString(secret);
+
+        public byte[]? Unprotect(string protectedSecret) => Convert.FromHexString(protectedSecret);
+    }
+
+    private sealed class FakeChallenges : ITwoFactorChallengeIssuer
+    {
+        public TwoFactorChallenge Issue(UserAccount account) => new($"{account.Id}|{account.SessionStamp}", DateTimeOffset.MaxValue);
+
+        public Task<ChallengedAccount?> ReadAsync(string token) =>
+            Task.FromResult<ChallengedAccount?>(new ChallengedAccount(Guid.Parse(token.Split('|')[0]), token.Split('|')[1]));
+    }
+
+    private sealed class InMemoryTwoFactors : ITwoFactorRepository
+    {
+        public List<TwoFactorAuth> Rows { get; } = [];
+
+        public Task<TwoFactorAuth?> FindAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Rows.SingleOrDefault(t => t.UserId == userId));
+
+        public void Add(TwoFactorAuth twoFactor) => Rows.Add(twoFactor);
+
+        public void Remove(TwoFactorAuth twoFactor) => Rows.Remove(twoFactor);
     }
 
     private sealed class FakeClock(DateTimeOffset now) : IClock
@@ -246,8 +374,10 @@ public sealed class AuthServiceTests
         public bool IsBlocked { get; set; }
         public bool LockedOut { get; set; }
         public string Stamp { get; set; } = "stamp-1";
+        public bool HasSecondFactor { get; set; }
+        public int Failures { get; set; }
 
-        public UserAccount ToAccount() => new(Id, Email, DisplayName, Role, IsBlocked, DateTimeOffset.UnixEpoch, Stamp);
+        public UserAccount ToAccount() => new(Id, Email, DisplayName, Role, IsBlocked, DateTimeOffset.UnixEpoch, Stamp, HasSecondFactor);
     }
 
     private sealed class FakeAccountStore : IUserAccountStore
@@ -286,6 +416,29 @@ public sealed class AuthServiceTests
 
         public Task<UserSession?> FindSessionAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(Accounts.SingleOrDefault(a => a.Id == userId) is { } a ? new UserSession(a.Stamp, a.Role, a.IsBlocked) : null);
+
+        public Task<CredentialCheckStatus> CheckPasswordAsync(Guid userId, string password, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<bool> IsLockedOutAsync(Guid userId, CancellationToken cancellationToken) => Task.FromResult(Get(userId).LockedOut);
+
+        public Task<bool> CountFailureAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            var account = Get(userId);
+            account.LockedOut = ++account.Failures >= 5;
+            return Task.FromResult(account.LockedOut);
+        }
+
+        public Task ResetFailuresAsync(Guid userId, CancellationToken cancellationToken)
+        {
+            Get(userId).Failures = 0;
+            return Task.CompletedTask;
+        }
+
+        public Task SetPasswordAsync(Guid userId, string password, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        public Task<UserAccount> RenewSessionStampAsync(Guid userId, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+        private FakeAccount Get(Guid userId) => Accounts.Single(a => a.Id == userId);
     }
 
     private sealed class InMemoryRefreshTokens : IRefreshTokenRepository

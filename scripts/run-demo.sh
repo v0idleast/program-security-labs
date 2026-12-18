@@ -17,6 +17,7 @@ fi
 mkdir -p "$DATA"
 export ConnectionStrings__Default="Data Source=$DATA/studyforge-demo.db"
 export Storage__RootPath="$DATA/uploads"
+export TwoFactor__RequiredForAdmins=false # the passwords below are public anyway, so a second factor would protect nothing
 unset SeedAdmin__Email SeedAdmin__Password # the demonstration has an administrator of its own
 
 if [ ! -f "$DATA/ready" ]; then

@@ -32,6 +32,8 @@ public sealed class JwtAccessTokenIssuer(JwtSettings settings, SymmetricSecurity
                 new Claim(StudyForgeClaims.Role, account.Role),
                 new Claim(StudyForgeClaims.SessionStamp, account.SessionStamp),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                // Turning the second factor on or off ends all sessions, so every session of such an account was started with a code.
+                .. account.HasSecondFactor ? [new Claim(StudyForgeClaims.SecondFactor, "1")] : Array.Empty<Claim>(),
             ]),
         });
 

@@ -13,13 +13,17 @@ namespace StudyForge.Application.Auth;
 /// </summary>
 public sealed class AuthService(
     IUserAccountStore accounts,
-    IAccessTokenIssuer accessTokens,
     IRefreshTokenRepository refreshTokens,
-    RefreshTokenSettings refreshTokenSettings,
+    SessionIssuer sessions,
+    ITwoFactorChallengeIssuer challenges,
+    SecondFactorVerifier secondFactor,
     AuditTrail audit,
     IClock clock)
 {
     private const string InvalidRefreshTokenMessage = "Your session has expired. Please sign in again.";
+    private const string WrongCodeMessage = "The code is wrong or was already used.";
+    private const string LockedReason = "Too many failed attempts.";
+    private const string LockedMessage = "Too many failed sign-in attempts. Try again in a few minutes.";
     private const string BlockedMessage = "This account is blocked. Contact an administrator.";
 
     /// <summary>
@@ -38,23 +42,28 @@ public sealed class AuthService(
         return await IssueTokensAsync(account, cancellationToken);
     }
 
-    /// <summary>Signs a user in with email and password.</summary>
+    /// <summary>Checks email and password. The result is a session, or a challenge when the account has a second factor.</summary>
     /// <exception cref="AuthenticationFailedException">Wrong credentials or the account is locked out.</exception>
     /// <exception cref="AccessDeniedException">The account is blocked.</exception>
-    public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
+    public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var check = await accounts.CheckCredentialsAsync(request.Email.Trim(), request.Password, cancellationToken);
         if (check is { Status: CredentialCheckStatus.Succeeded, Account: { IsBlocked: false } account })
         {
+            if (account.HasSecondFactor)
+            {
+                return new LoginResult(null, challenges.Issue(account)); // not a sign-in yet, so nothing is recorded
+            }
+
             audit.Record(account.Id, AuditAction.SignIn, AuditTarget.User, account.Id);
-            return await IssueTokensAsync(account, cancellationToken);
+            return new LoginResult(await IssueTokensAsync(account, cancellationToken), null);
         }
 
         var (reason, failure) = check.Status switch
         {
             CredentialCheckStatus.Succeeded => ("The account is blocked.", (Exception)new AccessDeniedException(BlockedMessage)),
             CredentialCheckStatus.LockedOut => (
-                "Too many failed attempts.", new AuthenticationFailedException("Too many failed sign-in attempts. Try again in a few minutes.")),
+                LockedReason, new AuthenticationFailedException(LockedMessage)),
             _ => ("Wrong password.", new AuthenticationFailedException()),
         };
         if (check.Account is { } known)
@@ -67,6 +76,44 @@ public sealed class AuthService(
         }
 
         throw failure;
+    }
+
+    /// <summary>Second step of signing in: the code from the app or a recovery code.</summary>
+    /// <exception cref="AuthenticationFailedException">The challenge is not valid any more, the code is wrong or the account is locked.</exception>
+    /// <exception cref="AccessDeniedException">The account is blocked.</exception>
+    public async Task<AuthResult> LoginWithCodeAsync(TwoFactorLoginRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var challenge = await challenges.ReadAsync(request.ChallengeToken);
+        var account = challenge is null ? null : await accounts.FindByIdAsync(challenge.UserId, cancellationToken);
+        if (account is { IsBlocked: true })
+        {
+            throw new AccessDeniedException(BlockedMessage);
+        }
+
+        if (account is not { HasSecondFactor: true } || account.SessionStamp != challenge!.SessionStamp)
+        {
+            throw new AuthenticationFailedException("The sign-in took too long. Enter your password again.");
+        }
+
+        var check = await secondFactor.VerifyAsync(account.Id, request.Code, cancellationToken);
+        if (check is CodeCheck.Wrong or CodeCheck.LockedOut)
+        {
+            var isLocked = check == CodeCheck.LockedOut;
+            await audit.RecordDeniedAsync(
+                null, AuditAction.SignIn, AuditTarget.User, account.Id, isLocked ? LockedReason : "Wrong code.", cancellationToken, isLimited: !isLocked);
+            throw new AuthenticationFailedException(isLocked ? LockedMessage : WrongCodeMessage);
+        }
+
+        audit.Record(account.Id, AuditAction.SignIn, AuditTarget.User, account.Id, check == CodeCheck.RecoveryCode ? "With a recovery code." : "With a one-time code.");
+        try
+        {
+            return await IssueTokensAsync(account, cancellationToken);
+        }
+        catch (ConcurrentChangeException)
+        {
+            throw new AuthenticationFailedException(WrongCodeMessage); // the same code was used twice at the same moment
+        }
     }
 
     /// <summary>
@@ -105,7 +152,7 @@ public sealed class AuthService(
             throw new AccessDeniedException(BlockedMessage);
         }
 
-        var result = CreateTokens(account, out var replacement);
+        var result = sessions.Issue(account, out var replacement);
         stored.Revoke(now, replacement.Id);
         try
         {
@@ -154,7 +201,7 @@ public sealed class AuthService(
     {
         var account = await accounts.FindByIdAsync(userId, cancellationToken)
             ?? throw new EntityNotFoundException("User", userId);
-        return UserDto.From(account);
+        return sessions.ToDto(account);
     }
 
     /// <summary>
@@ -172,18 +219,9 @@ public sealed class AuthService(
 
     private async Task<AuthResult> IssueTokensAsync(UserAccount account, CancellationToken cancellationToken)
     {
-        var result = CreateTokens(account, out _);
+        var result = sessions.Issue(account, out _);
         await refreshTokens.SaveChangesAsync(cancellationToken);
         return result;
-    }
-
-    private AuthResult CreateTokens(UserAccount account, out RefreshToken stored)
-    {
-        var secret = RefreshTokenSecret.Generate();
-        stored = RefreshToken.Issue(account.Id, RefreshTokenSecret.Hash(secret), clock.UtcNow, refreshTokenSettings.Lifetime);
-        refreshTokens.Add(stored);
-
-        return new AuthResult(UserDto.From(account), accessTokens.Issue(account), secret, stored.ExpiresAt);
     }
 
     private async Task<RefreshToken?> FindTokenAsync(string? refreshToken, CancellationToken cancellationToken) =>

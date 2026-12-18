@@ -8,5 +8,6 @@ namespace StudyForge.Application.Admin;
 /// <param name="IsBlocked">Whether the account is blocked.</param>
 /// <param name="DailyAiQuota">Own daily limit of AI cards; <c>null</c> = the server's default.</param>
 /// <param name="CreatedAt">When it was created (UTC).</param>
+/// <param name="TwoFactorEnabled">Whether sign-in needs a code besides the password.</param>
 public sealed record ManagedUser(
-    Guid Id, string Email, string DisplayName, string Role, bool IsBlocked, int? DailyAiQuota, DateTimeOffset CreatedAt);
+    Guid Id, string Email, string DisplayName, string Role, bool IsBlocked, int? DailyAiQuota, DateTimeOffset CreatedAt, bool TwoFactorEnabled);

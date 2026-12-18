@@ -19,6 +19,7 @@ function account(overrides: Partial<AdminUser> = {}): AdminUser {
     effectiveAiQuota: 200,
     aiCardsToday: 3,
     createdAt: '2026-12-01T10:00:00Z',
+    twoFactorEnabled: false,
     ...overrides,
   }
 }

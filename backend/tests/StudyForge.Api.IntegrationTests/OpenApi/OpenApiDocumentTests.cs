@@ -8,7 +8,7 @@ namespace StudyForge.Api.IntegrationTests.OpenApi;
 public sealed class OpenApiDocumentTests(StudyForgeApiFactory factory) : IClassFixture<StudyForgeApiFactory>
 {
     private static readonly string[] AnonymousOperations =
-        ["POST /api/auth/register", "POST /api/auth/login", "POST /api/auth/refresh", "POST /api/auth/logout"];
+        ["POST /api/auth/register", "POST /api/auth/login", "POST /api/auth/login/two-factor", "POST /api/auth/refresh", "POST /api/auth/logout"];
 
     private static readonly string[] Methods = ["get", "put", "post", "delete", "patch"];
 

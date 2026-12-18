@@ -10,6 +10,11 @@ export const actionLabels: Record<AuditAction, string> = {
   BlockUser: 'Account blocked',
   UnblockUser: 'Account unblocked',
   ChangeAiLimit: 'AI limit changed',
+  ChangePassword: 'Password changed',
+  EnableTwoFactor: 'Two-factor sign-in turned on',
+  DisableTwoFactor: 'Two-factor sign-in turned off',
+  RenewRecoveryCodes: 'Recovery codes replaced',
+  ResetTwoFactor: 'Two-factor sign-in reset',
 }
 
 const targetLabels: Record<AuditEntry['targetType'], string> = { User: 'Account', Deck: 'Deck', Document: 'Material', Group: 'Group', GenerationJob: 'Generation job' }

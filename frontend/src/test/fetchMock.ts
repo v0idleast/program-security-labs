@@ -17,6 +17,7 @@ export function mockApi(handlers: Record<string, Handler> = {}) {
   const routes: Record<string, Handler> = {
     'GET /api/health': { body: { status: 'Healthy', version: '1.0.0', checks: {} } },
     'POST /api/auth/refresh': anonymous,
+    'GET /api/auth/two-factor': { body: { isEnabled: false, enabledAt: null, recoveryCodesLeft: 0, isRequired: false } },
     'POST /api/auth/logout': { status: 204 },
     ...handlers,
   }
@@ -40,6 +41,8 @@ export const sampleUser = {
   displayName: 'Ann Smith',
   role: 'Student',
   createdAt: '2026-11-30T10:00:00Z',
+  twoFactorEnabled: false,
+  mustSetUpTwoFactor: false,
 } as const
 
 export function session(accessToken = 'token-1', user: object = sampleUser) {

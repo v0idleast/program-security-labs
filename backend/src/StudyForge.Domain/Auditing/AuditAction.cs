@@ -29,4 +29,19 @@ public enum AuditAction
 
     /// <summary>An administrator changed the daily AI limit of an account.</summary>
     ChangeAiLimit,
+
+    /// <summary>A password was changed.</summary>
+    ChangePassword,
+
+    /// <summary>Two-factor sign-in was turned on.</summary>
+    EnableTwoFactor,
+
+    /// <summary>Two-factor sign-in was turned off by its owner.</summary>
+    DisableTwoFactor,
+
+    /// <summary>The recovery codes were replaced.</summary>
+    RenewRecoveryCodes,
+
+    /// <summary>An administrator removed the second factor of an account whose owner lost it.</summary>
+    ResetTwoFactor,
 }

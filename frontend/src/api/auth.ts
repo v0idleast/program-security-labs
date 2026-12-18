@@ -8,6 +8,10 @@ export interface User {
   displayName: string
   role: UserRole
   createdAt: string
+  /** Sign-in needs a code besides the password. */
+  twoFactorEnabled: boolean
+  /** Rights of the role stay closed until two-factor sign-in is turned on. */
+  mustSetUpTwoFactor: boolean
 }
 
 export interface AuthResponse {
@@ -27,8 +31,54 @@ export interface RegisterRequest {
   displayName: string
 }
 
-export function login(request: LoginRequest): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>('/auth/login', { method: 'POST', body: request, auth: false })
+/** Answer to a right password when a code is needed too. */
+export interface TwoFactorChallenge {
+  challengeToken: string
+  expiresAt: string
+}
+
+export interface TwoFactorStatus {
+  isEnabled: boolean
+  enabledAt: string | null
+  recoveryCodesLeft: number
+  isRequired: boolean
+}
+
+export interface TwoFactorSetup {
+  secret: string
+  uri: string
+}
+
+export function login(request: LoginRequest): Promise<AuthResponse | TwoFactorChallenge> {
+  return apiRequest<AuthResponse | TwoFactorChallenge>('/auth/login', { method: 'POST', body: request, auth: false })
+}
+
+export function loginWithCode(challengeToken: string, code: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/auth/login/two-factor', { method: 'POST', body: { challengeToken, code }, auth: false })
+}
+
+export function changePassword(currentPassword: string, newPassword: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/auth/password', { method: 'POST', body: { currentPassword, newPassword } })
+}
+
+export function fetchTwoFactor(signal?: AbortSignal): Promise<TwoFactorStatus> {
+  return apiRequest<TwoFactorStatus>('/auth/two-factor', { signal })
+}
+
+export function setUpTwoFactor(password: string): Promise<TwoFactorSetup> {
+  return apiRequest<TwoFactorSetup>('/auth/two-factor/setup', { method: 'POST', body: { password } })
+}
+
+export function enableTwoFactor(code: string): Promise<{ session: AuthResponse; recoveryCodes: string[] }> {
+  return apiRequest('/auth/two-factor/enable', { method: 'POST', body: { code } })
+}
+
+export function disableTwoFactor(password: string, code: string): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>('/auth/two-factor/disable', { method: 'POST', body: { password, code } })
+}
+
+export function renewRecoveryCodes(password: string, code: string): Promise<{ recoveryCodes: string[] }> {
+  return apiRequest('/auth/two-factor/recovery-codes', { method: 'POST', body: { password, code } })
 }
 
 export function register(request: RegisterRequest): Promise<AuthResponse> {

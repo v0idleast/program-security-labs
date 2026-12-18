@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { adminKeys, fetchUsers, setUserBlocked, setUserQuota, type AdminUser } from '../../api/admin'
+import { adminKeys, fetchUsers, resetTwoFactor, setUserBlocked, setUserQuota, type AdminUser } from '../../api/admin'
 import { AiLimitDialog } from '../../components/admin/AiLimitDialog'
 import { Pagination } from '../../components/admin/Pagination'
 import { Pill } from '../../components/admin/Pill'
@@ -14,7 +14,7 @@ import { buttonClass, cardSurface, errorMessage, filterField } from '../../lib/u
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' })
 
-type Dialog = { type: 'block' | 'limit'; user: AdminUser } | null
+type Dialog = { type: 'block' | 'limit' | 'twoFactor'; user: AdminUser } | null
 
 /** Accounts (`/admin/users?blocked=&role=&page=`). */
 export function AdminUsersPage() {
@@ -67,7 +67,7 @@ export function AdminUsersPage() {
         <ul aria-label="Accounts" className={`${cardSurface} divide-y divide-slate-200 dark:divide-slate-800`}>
           {users.data.items.map((user) => (
             <li key={user.id}>
-              <UserRow user={user} busy={unblock.isPending} onBlock={() => setDialog({ type: 'block', user })} onUnblock={() => unblock.mutate(user)} onLimit={() => setDialog({ type: 'limit', user })} />
+              <UserRow user={user} busy={unblock.isPending} onBlock={() => setDialog({ type: 'block', user })} onUnblock={() => unblock.mutate(user)} onLimit={() => setDialog({ type: 'limit', user })} onResetTwoFactor={() => setDialog({ type: 'twoFactor', user })} />
             </li>
           ))}
         </ul>
@@ -82,6 +82,18 @@ export function AdminUsersPage() {
           onClose={() => setDialog(null)}
           onConfirm={async () => {
             await setUserBlocked(dialog.user.id, true)
+            await refresh()
+          }}
+        />
+      )}
+      {dialog?.type === 'twoFactor' && (
+        <ConfirmDialog
+          title={`Reset two-factor sign-in of ${dialog.user.displayName}?`}
+          description={`Only do this when you are sure that ${dialog.user.email} really lost the phone and the recovery codes. Their sessions end, and until they turn it on again the password alone is enough.`}
+          confirmLabel="Reset"
+          onClose={() => setDialog(null)}
+          onConfirm={async () => {
+            await resetTwoFactor(dialog.user.id)
             await refresh()
           }}
         />
@@ -106,9 +118,10 @@ interface UserRowProps {
   onBlock: () => void
   onUnblock: () => void
   onLimit: () => void
+  onResetTwoFactor: () => void
 }
 
-function UserRow({ user, busy, onBlock, onUnblock, onLimit }: UserRowProps) {
+function UserRow({ user, busy, onBlock, onUnblock, onLimit, onResetTwoFactor }: UserRowProps) {
   return (
     <article aria-label={user.displayName} className="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
       <div className="min-w-0 flex-1">
@@ -116,6 +129,7 @@ function UserRow({ user, busy, onBlock, onUnblock, onLimit }: UserRowProps) {
           <h2 className="min-w-0 font-medium break-words">{user.displayName}</h2>
           {user.role === 'Admin' && <Pill tone="admin">Administrator</Pill>}
           {user.isSelf && <Pill tone="neutral">You</Pill>}
+          {user.twoFactorEnabled && <Pill tone="neutral">Two-factor</Pill>}
           {user.isBlocked && <Pill tone="bad">Blocked</Pill>}
         </div>
         <p className="text-sm break-all text-slate-600 dark:text-slate-400">{user.email}</p>
@@ -131,6 +145,11 @@ function UserRow({ user, busy, onBlock, onUnblock, onLimit }: UserRowProps) {
         <button type="button" className={buttonClass('secondary', 'sm')} onClick={onLimit} aria-label={`AI limit of ${user.displayName}`}>
           AI limit
         </button>
+        {user.twoFactorEnabled && !user.isSelf && (
+          <button type="button" className={buttonClass('secondary', 'sm')} onClick={onResetTwoFactor} aria-label={`Reset two-factor sign-in of ${user.displayName}`}>
+            Reset two-factor
+          </button>
+        )}
         {!user.isSelf &&
           (user.isBlocked ? (
             <button type="button" className={buttonClass('secondary', 'sm')} disabled={busy} onClick={onUnblock} aria-label={`Unblock ${user.displayName}`}>

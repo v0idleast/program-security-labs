@@ -49,8 +49,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const login = useCallback(
-    async (request: authApi.LoginRequest) => startSession(await authApi.login(request)),
+    async (request: authApi.LoginRequest) => {
+      const answer = await authApi.login(request)
+      if ('challengeToken' in answer) return answer
+      startSession(answer)
+      return null
+    },
     [startSession],
+  )
+
+  const loginWithCode = useCallback(
+    async (challenge: authApi.TwoFactorChallenge, code: string) => startSession(await authApi.loginWithCode(challenge.challengeToken, code)),
+    [startSession],
+  )
+
+  // The same person goes on, so what is on the screen stays.
+  const continueWith = useCallback(
+    (session: authApi.AuthResponse) => {
+      sessionVersion.current++
+      applySession(session)
+    },
+    [applySession],
   )
 
   const register = useCallback(
@@ -67,8 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [startSession])
 
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, register, logout }),
-    [status, user, login, register, logout],
+    () => ({ status, user, login, loginWithCode, continueWith, register, logout }),
+    [status, user, login, loginWithCode, continueWith, register, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

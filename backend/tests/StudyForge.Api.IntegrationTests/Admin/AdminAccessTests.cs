@@ -24,6 +24,7 @@ public sealed class AdminAccessTests(StudyForgeApiFactory factory) : IClassFixtu
         { "GET", $"users/{SomeUser}" },
         { "POST", $"users/{SomeUser}/block" },
         { "POST", $"users/{SomeUser}/unblock" },
+        { "POST", $"users/{SomeUser}/two-factor/reset" },
         { "PUT", $"users/{SomeUser}/quota" },
         { "GET", "usage" },
         { "GET", "ai" },

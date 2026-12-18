@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using StudyForge.Application.Abstractions;
 using StudyForge.Application.Auth;
@@ -17,6 +18,9 @@ public static class AuthenticationSetup
     /// <summary>Rate-limiting policy for joining groups, so join codes cannot be guessed.</summary>
     public const string JoinGroupRateLimitPolicy = "join-group";
 
+    /// <summary>Authorization policy of the administration: the session was started with a second factor (unless configured otherwise).</summary>
+    public const string SecondFactorPolicy = "second-factor";
+
     public static WebApplicationBuilder AddStudyForgeAuthentication(this WebApplicationBuilder builder)
     {
         var settings = builder.Configuration.GetSection(JwtSettings.SectionName).Get<JwtSettings>() ?? new JwtSettings();
@@ -28,7 +32,15 @@ public static class AuthenticationSetup
         builder.Services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         builder.Services.AddHttpContextAccessor();
         builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        var twoFactor = builder.Configuration.GetSection(TwoFactorSettings.SectionName).Get<TwoFactorSettings>() ?? new TwoFactorSettings();
+        builder.Services.AddSingleton(twoFactor);
+        builder.Services.AddDataProtection().SetApplicationName("StudyForge");
+        builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
+        builder.Services.AddSingleton<ITwoFactorChallengeIssuer, JwtTwoFactorChallengeIssuer>();
+        builder.Services.AddScoped<SessionIssuer>();
+        builder.Services.AddScoped<SecondFactorVerifier>();
         builder.Services.AddScoped<AuthService>();
+        builder.Services.AddScoped<AccountSecurityService>();
 
         builder.Services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -50,7 +62,8 @@ public static class AuthenticationSetup
                 options.Events = new JwtBearerEvents { OnTokenValidated = EnsureSessionAsync };
             });
 
-        builder.Services.AddAuthorization();
+        builder.Services.AddAuthorizationBuilder().AddPolicy(SecondFactorPolicy, policy => policy
+            .RequireAssertion(context => !twoFactor.RequiredForAdmins || context.User.HasClaim(StudyForgeClaims.SecondFactor, "1")));
 
         var permitPerMinute = builder.Configuration.GetValue("RateLimiting:CredentialsPerMinute", 10);
         var joinsPerMinute = builder.Configuration.GetValue("RateLimiting:JoinsPerMinute", 10);

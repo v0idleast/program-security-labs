@@ -1,3 +1,5 @@
+using StudyForge.Application.Auth;
+
 namespace StudyForge.Api.Auth;
 
 /// <summary>
@@ -14,6 +16,13 @@ public static class RefreshTokenCookie
 
     public static void Write(HttpResponse response, string token, DateTimeOffset expiresAt) =>
         response.Cookies.Append(Name, token, Options(response.HttpContext.Request, expiresAt));
+
+    /// <summary>Puts the refresh token of a new session into the cookie and returns the rest as the response body.</summary>
+    public static AuthResponse StartSession(HttpResponse response, AuthResult result)
+    {
+        Write(response, result.RefreshToken, result.RefreshTokenExpiresAt);
+        return new AuthResponse(result.User, result.AccessToken.Token, result.AccessToken.ExpiresAt);
+    }
 
     public static void Delete(HttpResponse response) =>
         response.Cookies.Delete(Name, Options(response.HttpContext.Request, expiresAt: null));

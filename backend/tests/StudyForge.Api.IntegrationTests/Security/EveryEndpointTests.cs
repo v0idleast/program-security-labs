@@ -20,12 +20,14 @@ namespace StudyForge.Api.IntegrationTests.Security;
 /// </summary>
 public sealed class EveryEndpointTests(StudyForgeApiFactory factory) : IClassFixture<StudyForgeApiFactory>
 {
-    private static readonly string[] Anonymous = ["POST api/auth/register", "POST api/auth/login", "POST api/auth/refresh", "POST api/auth/logout"];
+    private static readonly string[] Anonymous = ["POST api/auth/register", "POST api/auth/login", "POST api/auth/login/two-factor", "POST api/auth/refresh", "POST api/auth/logout"];
 
     /// <summary>Routes about the caller alone: there is no id of somebody else's object in them.</summary>
     private static readonly string[] OwnDataOnly =
     [
-        "GET api/auth/me", "GET api/decks", "POST api/decks", "GET api/groups", "POST api/groups", "POST api/groups/join", "GET api/ai/status",
+        "GET api/auth/me", "POST api/auth/password", "GET api/auth/two-factor", "POST api/auth/two-factor/setup", "POST api/auth/two-factor/enable",
+        "POST api/auth/two-factor/disable", "POST api/auth/two-factor/recovery-codes",
+        "GET api/decks", "POST api/decks", "GET api/groups", "POST api/groups", "POST api/groups/join", "GET api/ai/status",
         // With the id in the body or the query; tested by ForeignIdsInBodiesAndQueries.
         "POST api/cards", "POST api/cards/bulk-accept", "GET api/reviews/due", "POST api/reviews", "POST api/decks/import",
         "GET api/stats/overview", "GET api/stats/heatmap", "GET api/stats/weak-topics",
@@ -104,7 +106,7 @@ public sealed class EveryEndpointTests(StudyForgeApiFactory factory) : IClassFix
     {
         var student = await StudentClient.RegisterAsync(factory);
         var admin = Endpoints().Where(e => e.Route.StartsWith("api/admin", StringComparison.Ordinal)).ToList();
-        admin.Should().HaveCount(8);
+        admin.Should().HaveCount(9);
 
         foreach (var (method, route, _, _) in admin)
         {

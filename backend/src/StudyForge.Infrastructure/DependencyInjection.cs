@@ -33,6 +33,9 @@ public static class DependencyInjection
 {
     public const string ConnectionStringName = "Default";
 
+    /// <summary>Rounds of the password hash, as OWASP recommends for PBKDF2 with HMAC-SHA512.</summary>
+    public const int PasswordRounds = 210_000;
+
     /// <param name="services">The container.</param>
     /// <param name="configuration">Application configuration.</param>
     /// <param name="contentRootPath">Folder that relative storage paths are resolved against.</param>
@@ -60,11 +63,15 @@ public static class DependencyInjection
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
             })
             .AddRoles<IdentityRole<Guid>>()
+            .AddPasswordValidator<CommonPasswordValidator>()
             .AddEntityFrameworkStores<StudyForgeDbContext>();
+        // PBKDF2 with HMAC-SHA512; the default is 100 000. Older hashes are replaced when their owner signs in.
+        services.Configure<PasswordHasherOptions>(options => options.IterationCount = PasswordRounds);
         services.Configure<AdminSeedOptions>(configuration.GetSection(AdminSeedOptions.SectionName));
 
         services.AddScoped<IUserAccountStore, UserAccountStore>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+        services.AddScoped<ITwoFactorRepository, TwoFactorRepository>();
         services.AddScoped<IAdminStore, AdminStore>();
         services.AddScoped<IAuditLog, AuditLog>();
         services.AddScoped<IDeckRepository, DeckRepository>();

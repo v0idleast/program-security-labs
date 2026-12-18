@@ -11,6 +11,7 @@ namespace StudyForge.Application.Admin;
 /// <param name="EffectiveAiQuota">The limit in force.</param>
 /// <param name="AiCardsToday">AI cards made today (UTC).</param>
 /// <param name="CreatedAt">When it was created (UTC).</param>
+/// <param name="TwoFactorEnabled">Whether sign-in needs a code besides the password.</param>
 public sealed record AdminUserDto(
     Guid Id,
     string Email,
@@ -21,4 +22,5 @@ public sealed record AdminUserDto(
     int? DailyAiQuota,
     int EffectiveAiQuota,
     int AiCardsToday,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    bool TwoFactorEnabled);

@@ -12,7 +12,7 @@ namespace StudyForge.Api.Controllers;
 /// <summary>Administration: accounts, AI limits and status, usage and audit log. Administrators only.</summary>
 [ApiController]
 [Route("api/admin")]
-[Authorize(Roles = UserRoles.Admin)]
+[Authorize(Roles = UserRoles.Admin, Policy = AuthenticationSetup.SecondFactorPolicy)]
 [Produces("application/json")]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
 [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
@@ -46,6 +46,14 @@ public sealed class AdminController(AdminService adminService, AuditTrail auditT
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     public Task<AdminUserDto> Unblock(Guid id, CancellationToken cancellationToken) => adminService.UnblockAsync(id, cancellationToken);
+
+    /// <summary>Removes the second factor of somebody who lost the phone and the recovery codes, and ends their sessions. Not possible for the caller's own account (409).</summary>
+    [HttpPost("users/{id:guid}/two-factor/reset")]
+    [AuditRefused(AuditAction.ResetTwoFactor)]
+    [ProducesResponseType<AdminUserDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public Task<AdminUserDto> ResetTwoFactor(Guid id, CancellationToken cancellationToken) => adminService.ResetTwoFactorAsync(id, cancellationToken);
 
     /// <summary>Sets the daily AI limit of an account; <c>null</c> returns it to the default.</summary>
     [HttpPut("users/{id:guid}/quota")]

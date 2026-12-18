@@ -10,4 +10,7 @@ public static class StudyForgeClaims
 
     /// <summary>Session stamp of the account when the token was issued.</summary>
     public const string SessionStamp = "sst";
+
+    /// <summary>Present (value <c>1</c>) when the person signed in with two factors.</summary>
+    public const string SecondFactor = "2fa";
 }

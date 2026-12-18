@@ -12,6 +12,9 @@ public interface IAdminStore
     /// <summary>Blocks or unblocks an account and makes its access tokens invalid. Saved by <see cref="ExclusivelyAsync"/>.</summary>
     Task SetBlockedAsync(Guid userId, bool blocked, CancellationToken cancellationToken);
 
+    /// <summary>Makes the access tokens of an account invalid. Saved by <see cref="ExclusivelyAsync"/>.</summary>
+    Task RenewSessionStampAsync(Guid userId, CancellationToken cancellationToken);
+
     /// <summary>Sets the daily AI limit of an account. Saved by <see cref="ExclusivelyAsync"/>.</summary>
     Task SetDailyAiQuotaAsync(Guid userId, int? dailyAiQuota, CancellationToken cancellationToken);
 

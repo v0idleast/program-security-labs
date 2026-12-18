@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using StudyForge.Application.Abstractions;
 using StudyForge.Application.Auth;
 using StudyForge.Application.Exceptions;
+using StudyForge.Domain.Exceptions;
 using StudyForge.Domain.Users;
 using StudyForge.Infrastructure.Persistence;
 
@@ -23,8 +24,8 @@ public sealed class UserAccountStore(
 
     // Hash verified when the email is unknown, so "no such user" takes as long as "wrong password"
     // and response timing does not reveal which emails are registered.
-    private static readonly Lazy<string> DummyHash = new(() =>
-        new PasswordHasher<ApplicationUser>().HashPassword(new ApplicationUser(), Guid.NewGuid().ToString()));
+    // Made by the configured hasher, because the number of rounds decides how long it takes.
+    private static string? dummyHash;
 
     public async Task<UserAccount> CreateAsync(string email, string password, string displayName, string role, CancellationToken cancellationToken)
     {
@@ -72,10 +73,16 @@ public sealed class UserAccountStore(
         var user = await userManager.FindByEmailAsync(email);
         if (user is null)
         {
-            passwordHasher.VerifyHashedPassword(new ApplicationUser(), DummyHash.Value, password);
+            dummyHash ??= passwordHasher.HashPassword(new ApplicationUser(), Guid.NewGuid().ToString());
+            passwordHasher.VerifyHashedPassword(new ApplicationUser(), dummyHash, password);
             return new CredentialCheckResult(CredentialCheckStatus.InvalidCredentials, null);
         }
 
+        return await CheckAsync(user, password, cancellationToken);
+    }
+
+    private async Task<CredentialCheckResult> CheckAsync(ApplicationUser user, string password, CancellationToken cancellationToken)
+    {
         if (await userManager.IsLockedOutAsync(user))
         {
             return new CredentialCheckResult(CredentialCheckStatus.LockedOut, await ToAccountAsync(user));
@@ -88,8 +95,62 @@ public sealed class UserAccountStore(
             return new CredentialCheckResult(status, await ToAccountAsync(user));
         }
 
+        var account = await ToAccountAsync(user);
+        if (account.HasSecondFactor)
+        {
+            return new CredentialCheckResult(CredentialCheckStatus.Succeeded, account);
+        }
+
         await UpdateAsync(user, userManager.ResetAccessFailedCountAsync, cancellationToken);
         return new CredentialCheckResult(CredentialCheckStatus.Succeeded, await ToAccountAsync(user));
+    }
+
+    /// <inheritdoc/>
+    public async Task<CredentialCheckStatus> CheckPasswordAsync(Guid userId, string password, CancellationToken cancellationToken) =>
+        (await CheckAsync(await LoadAsync(userId), password, cancellationToken)).Status;
+
+    /// <inheritdoc/>
+    public async Task<bool> IsLockedOutAsync(Guid userId, CancellationToken cancellationToken) =>
+        await userManager.IsLockedOutAsync(await LoadAsync(userId));
+
+    /// <inheritdoc/>
+    public async Task<bool> CountFailureAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await LoadAsync(userId);
+        await UpdateAsync(user, userManager.AccessFailedAsync, cancellationToken);
+        return await userManager.IsLockedOutAsync(user);
+    }
+
+    /// <inheritdoc/>
+    public async Task ResetFailuresAsync(Guid userId, CancellationToken cancellationToken) =>
+        await UpdateAsync(await LoadAsync(userId), userManager.ResetAccessFailedCountAsync, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task SetPasswordAsync(Guid userId, string password, CancellationToken cancellationToken)
+    {
+        var user = await LoadAsync(userId);
+        var errors = new List<string>();
+        foreach (var validator in userManager.PasswordValidators)
+        {
+            errors.AddRange((await validator.ValidateAsync(userManager, user, password)).Errors.Select(e => e.Description));
+        }
+
+        if (errors.Count > 0)
+        {
+            throw new RequestValidationException(new Dictionary<string, string[]> { ["newPassword"] = [.. errors] });
+        }
+
+        user.PasswordHash = passwordHasher.HashPassword(user, password);
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+    }
+
+    /// <inheritdoc/>
+    public async Task<UserAccount> RenewSessionStampAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var user = await LoadAsync(userId);
+        user.SecurityStamp = Guid.NewGuid().ToString();
+        user.ConcurrencyStamp = Guid.NewGuid().ToString();
+        return await ToAccountAsync(user);
     }
 
     public async Task<UserAccount?> FindByIdAsync(Guid userId, CancellationToken cancellationToken)
@@ -125,11 +186,15 @@ public sealed class UserAccountStore(
     {
         var roles = await userManager.GetRolesAsync(user);
         var role = roles.Contains(UserRoles.Admin) ? UserRoles.Admin : UserRoles.Student;
-        return ToAccount(user, role);
+        var hasSecondFactor = await db.TwoFactorAuths.AnyAsync(t => t.UserId == user.Id && t.EnabledAt != null);
+        return ToAccount(user, role, hasSecondFactor);
     }
 
-    private static UserAccount ToAccount(ApplicationUser user, string role) =>
-        new(user.Id, user.Email!, user.DisplayName, role, user.IsBlocked, user.CreatedAt, SessionStamp(user.SecurityStamp));
+    private async Task<ApplicationUser> LoadAsync(Guid userId) =>
+        await userManager.FindByIdAsync(userId.ToString()) ?? throw new EntityNotFoundException("User", userId);
+
+    private static UserAccount ToAccount(ApplicationUser user, string role, bool hasSecondFactor = false) =>
+        new(user.Id, user.Email!, user.DisplayName, role, user.IsBlocked, user.CreatedAt, SessionStamp(user.SecurityStamp), hasSecondFactor);
 
     /// <summary>Identity's security stamp, hashed: it ends up in access tokens, which anybody holding one can read.</summary>
     private static string SessionStamp(string? securityStamp) =>

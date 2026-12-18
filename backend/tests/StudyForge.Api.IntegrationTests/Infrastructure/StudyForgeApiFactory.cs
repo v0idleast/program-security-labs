@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -58,6 +59,8 @@ public sealed class StudyForgeApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("SeedAdmin:Email", AdminEmail);
         builder.UseSetting("SeedAdmin:Password", AdminPassword);
         builder.UseSetting("Storage:RootPath", StoragePath);
+        builder.UseSetting("TwoFactor:RequiredForAdmins", "false"); // switched on in TwoFactorTests
+        builder.ConfigureTestServices(services => services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider())); // no keys on the disk
         builder.UseSetting("Ai:Provider", "RuleBased"); // tests never talk to a real model; see FakeOllama
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         foreach (var (key, value) in _settings)

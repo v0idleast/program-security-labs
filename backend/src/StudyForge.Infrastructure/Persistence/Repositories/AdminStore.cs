@@ -22,6 +22,9 @@ internal sealed class AdminStore(StudyForgeDbContext db) : IAdminStore
         user.SecurityStamp = Guid.NewGuid().ToString();
     }
 
+    public async Task RenewSessionStampAsync(Guid userId, CancellationToken cancellationToken) =>
+        (await LoadAsync(userId, cancellationToken)).SecurityStamp = Guid.NewGuid().ToString();
+
     public async Task SetDailyAiQuotaAsync(Guid userId, int? dailyAiQuota, CancellationToken cancellationToken) =>
         (await LoadAsync(userId, cancellationToken)).DailyAiQuota = dailyAiQuota;
 
@@ -84,5 +87,6 @@ internal sealed class AdminStore(StudyForgeDbContext db) : IAdminStore
         db.UserRoles.Any(r => r.UserId == u.Id && db.Roles.Any(x => x.Id == r.RoleId && x.Name == UserRoles.Admin)) ? UserRoles.Admin : UserRoles.Student,
         u.IsBlocked,
         u.DailyAiQuota,
-        u.CreatedAt));
+        u.CreatedAt,
+        db.TwoFactorAuths.Any(t => t.UserId == u.Id && t.EnabledAt != null)));
 }

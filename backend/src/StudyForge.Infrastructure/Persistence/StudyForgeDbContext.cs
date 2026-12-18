@@ -23,6 +23,8 @@ public sealed class StudyForgeDbContext(DbContextOptions<StudyForgeDbContext> op
 {
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
+    public DbSet<TwoFactorAuth> TwoFactorAuths => Set<TwoFactorAuth>();
+
     public DbSet<Deck> Decks => Set<Deck>();
 
     public DbSet<Card> Cards => Set<Card>();

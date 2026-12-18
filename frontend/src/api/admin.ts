@@ -23,6 +23,7 @@ export interface AdminUser {
   effectiveAiQuota: number
   aiCardsToday: number
   createdAt: string
+  twoFactorEnabled: boolean
 }
 
 export interface AdminAi {
@@ -51,7 +52,7 @@ export interface Usage {
   models: { model: string; jobs: number; aiCards: number }[]
 }
 
-export const auditActions = ['Register', 'SignIn', 'GenerateCards', 'DeleteDeck', 'DeleteDocument', 'DeleteGroup', 'BlockUser', 'UnblockUser', 'ChangeAiLimit'] as const
+export const auditActions = ['Register', 'SignIn', 'GenerateCards', 'DeleteDeck', 'DeleteDocument', 'DeleteGroup', 'BlockUser', 'UnblockUser', 'ChangeAiLimit', 'ChangePassword', 'EnableTwoFactor', 'DisableTwoFactor', 'RenewRecoveryCodes', 'ResetTwoFactor'] as const
 export type AuditAction = (typeof auditActions)[number]
 export type AuditOutcome = 'Success' | 'Denied'
 
@@ -106,6 +107,10 @@ export function fetchUser(id: string, signal?: AbortSignal): Promise<AdminUser> 
 
 export function setUserBlocked(id: string, blocked: boolean): Promise<AdminUser> {
   return apiRequest<AdminUser>(`/admin/users/${id}/${blocked ? 'block' : 'unblock'}`, { method: 'POST' })
+}
+
+export function resetTwoFactor(id: string): Promise<AdminUser> {
+  return apiRequest<AdminUser>(`/admin/users/${id}/two-factor/reset`, { method: 'POST' })
 }
 
 export function setUserQuota(id: string, dailyAiQuota: number | null): Promise<AdminUser> {

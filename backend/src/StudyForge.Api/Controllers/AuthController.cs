@@ -31,6 +31,7 @@ public sealed class AuthController(AuthService authService, ICurrentUser current
 
     /// <summary>Signs in with email and password.</summary>
     /// <response code="200">Signed in; the refresh token is set as an HTTP-only cookie.</response>
+    /// <response code="202">The password is right, but the account has a second factor: send the code to <c>login/two-factor</c>.</response>
     /// <response code="401">Wrong email or password, or the account is temporarily locked.</response>
     /// <response code="403">The account is blocked.</response>
     [HttpPost("login")]
@@ -39,8 +40,25 @@ public sealed class AuthController(AuthService authService, ICurrentUser current
     [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
-    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken) =>
-        SignIn(await authService.LoginAsync(request, cancellationToken));
+    [ProducesResponseType<TwoFactorChallenge>(StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await authService.LoginAsync(request, cancellationToken);
+        return result.Session is { } session ? SignIn(session) : StatusCode(StatusCodes.Status202Accepted, result.Challenge);
+    }
+
+    /// <summary>Second step of signing in: the code from the authenticator app, or a recovery code.</summary>
+    /// <response code="200">Signed in; the refresh token is set as an HTTP-only cookie.</response>
+    /// <response code="401">Wrong or used code, too much time since the password, or the account is temporarily locked.</response>
+    /// <response code="403">The account is blocked.</response>
+    [HttpPost("login/two-factor")]
+    [AllowAnonymous]
+    [EnableRateLimiting(AuthenticationSetup.CredentialsRateLimitPolicy)]
+    [ProducesResponseType<AuthResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    public async Task<ActionResult<AuthResponse>> LoginWithCode(TwoFactorLoginRequest request, CancellationToken cancellationToken) =>
+        SignIn(await authService.LoginWithCodeAsync(request, cancellationToken));
 
     /// <summary>Issues a new access token using the refresh-token cookie, and rotates the cookie.</summary>
     /// <response code="200">Session refreshed.</response>
@@ -74,9 +92,5 @@ public sealed class AuthController(AuthService authService, ICurrentUser current
     public async Task<ActionResult<UserDto>> Me(CancellationToken cancellationToken) =>
         await authService.GetProfileAsync(currentUser.UserId, cancellationToken);
 
-    private AuthResponse SignIn(AuthResult result)
-    {
-        RefreshTokenCookie.Write(Response, result.RefreshToken, result.RefreshTokenExpiresAt);
-        return new AuthResponse(result.User, result.AccessToken.Token, result.AccessToken.ExpiresAt);
-    }
+    private AuthResponse SignIn(AuthResult result) => RefreshTokenCookie.StartSession(Response, result);
 }

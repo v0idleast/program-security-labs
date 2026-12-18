@@ -19,6 +19,7 @@ namespace StudyForge.Application.Admin;
 public sealed class AdminService(
     IAdminStore store,
     IRefreshTokenRepository refreshTokens,
+    ITwoFactorRepository twoFactors,
     IAiModelCatalog catalog,
     IGenerationJobRepository jobs,
     GenerationStopper stopper,
@@ -30,6 +31,9 @@ public sealed class AdminService(
 {
     /// <summary>Why administrators cannot block themselves.</summary>
     public const string OwnAccountMessage = "You cannot block your own account, so that an administrator always remains.";
+
+    /// <summary>Why administrators cannot remove their own second factor.</summary>
+    public const string OwnTwoFactorMessage = "Another administrator has to reset your two-factor sign-in.";
 
     /// <summary>Why a change is refused to somebody who has just lost their rights.</summary>
     public const string NotAdministratorMessage = "You are not an administrator any more.";
@@ -80,6 +84,31 @@ public sealed class AdminService(
     /// <exception cref="EntityNotFoundException">No such account.</exception>
     public Task<AdminUserDto> UnblockAsync(Guid userId, CancellationToken cancellationToken) =>
         SetBlockedAsync(userId, false, AuditAction.UnblockUser, () => Task.CompletedTask, cancellationToken);
+
+    /// <summary>
+    /// Removes the second factor of somebody who lost the phone and the recovery codes, and ends their sessions. The password is still needed, and
+    /// the administrator does not learn it.
+    /// </summary>
+    /// <exception cref="EntityNotFoundException">No such account.</exception>
+    /// <exception cref="DomainConflictException">It is the caller's own account.</exception>
+    public Task<AdminUserDto> ResetTwoFactorAsync(Guid userId, CancellationToken cancellationToken) =>
+        ChangeAsync(userId, AuditAction.ResetTwoFactor, async user =>
+        {
+            if (user.Id == currentUser.UserId)
+            {
+                throw new DomainConflictException(OwnTwoFactorMessage);
+            }
+
+            if (await twoFactors.FindAsync(userId, cancellationToken) is not { IsEnabled: true } twoFactor)
+            {
+                return; // repeated click
+            }
+
+            twoFactors.Remove(twoFactor);
+            await store.RenewSessionStampAsync(userId, cancellationToken);
+            await EndSessionsAsync(userId, cancellationToken);
+            Record(AuditAction.ResetTwoFactor, userId, null);
+        }, cancellationToken);
 
     /// <summary>Sets how many AI cards an account may make per day; a running job notices at its next step.</summary>
     /// <exception cref="EntityNotFoundException">No such account.</exception>
@@ -142,6 +171,14 @@ public sealed class AdminService(
             (await jobs.ListActiveAsync(cancellationToken)).Count);
     }
 
+    private async Task EndSessionsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        foreach (var token in await refreshTokens.ListUnrevokedForUserAsync(userId, cancellationToken))
+        {
+            token.Revoke(clock.UtcNow);
+        }
+    }
+
     private static string Describe(int? quota) => quota?.ToString(CultureInfo.InvariantCulture) ?? "default";
 
     private Task<AdminUserDto> SetBlockedAsync(
@@ -161,10 +198,7 @@ public sealed class AdminService(
             await store.SetBlockedAsync(userId, blocked, cancellationToken);
 
             // When unblocking too: a sign-in that met the blocking may have left a session behind.
-            foreach (var token in await refreshTokens.ListUnrevokedForUserAsync(userId, cancellationToken))
-            {
-                token.Revoke(clock.UtcNow);
-            }
+            await EndSessionsAsync(userId, cancellationToken);
 
             await alsoChange();
             Record(action, userId, null);
@@ -214,6 +248,7 @@ public sealed class AdminService(
             u.DailyAiQuota,
             u.DailyAiQuota ?? settings.DailyCardQuota,
             used.GetValueOrDefault(u.Id),
-            u.CreatedAt))];
+            u.CreatedAt,
+            u.TwoFactorEnabled))];
     }
 }

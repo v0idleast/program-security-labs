@@ -13,4 +13,8 @@
     <PackageReference Include="DocumentFormat.OpenXml" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Identity/CommonPasswords.txt" />
+  </ItemGroup>
+
 </Project>

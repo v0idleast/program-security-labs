@@ -24,6 +24,9 @@ public sealed class MigrationTests : IDisposable
 
     private static string PreviousVersion => Versions[^2];
 
+    /// <summary>Version before quiz tables were rebuilt, the change that can fail half-way.</summary>
+    private const string BeforeQuizResults = "20261208185250_AddAuditLog";
+
     public static TheoryData<string> EarlierVersions() => new(Versions.SkipLast(1));
 
     private static IReadOnlyList<string> AllVersions()
@@ -225,7 +228,7 @@ public sealed class MigrationTests : IDisposable
     [Fact]
     public async Task AFailingUpdate_ChangesNothing_AndSaysSo()
     {
-        var version = PreviousVersion;
+        const string version = BeforeQuizResults;
         await CreateAsync(version);
         Fill();
         Scalar("CREATE TABLE ef_temp_Quizzes (Id TEXT); CREATE TABLE \"ef_temp_Cards\" (Id TEXT); ALTER TABLE Cards ADD COLUMN IsImported INTEGER");
@@ -267,15 +270,15 @@ public sealed class MigrationTests : IDisposable
         (await FluentActions.Invoking(StartAsync).Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("Another StudyForge server");
     }
 
-    /// <summary>Going back one version and forward again keeps everything the older schema can hold.</summary>
+    /// <summary>Going back behind the change of quiz results and forward again keeps everything the older schema can hold.</summary>
     [Fact]
-    public async Task TheNewestChange_CanBeUndone()
+    public async Task AChangeThatRemovesColumns_CanBeUndone()
     {
         await StartAsync();
         Fill();
         Insert("Quizzes", ("Id", "Q2"), ("UserId", "U"), ("Status", "Graded"), ("QuestionCount", 1));
 
-        await CreateAsync(PreviousVersion);
+        await CreateAsync(BeforeQuizResults);
 
         Count("Quizzes").Should().Be(1, "the older schema has no place for results of deleted decks");
         Count("QuizQuestions").Should().Be(1);

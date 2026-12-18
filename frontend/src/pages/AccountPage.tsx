@@ -1,5 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchMe } from '../api/auth'
+import { PasswordSection } from '../components/account/PasswordSection'
+import { TwoFactorSection } from '../components/account/TwoFactorSection'
 import { Spinner } from '../components/Spinner'
 
 const dateFormat = new Intl.DateTimeFormat('en', { dateStyle: 'long' })
@@ -44,6 +46,8 @@ export function AccountPage() {
           </dl>
         </section>
       )}
+      {user && <TwoFactorSection />}
+      {user && <PasswordSection />}
     </div>
   )
 }
