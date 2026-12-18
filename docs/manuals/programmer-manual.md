@@ -133,8 +133,8 @@ npm run test:watch                # while developing
 |---|---|---|
 | `StudyForge.Domain.Tests` | 524 | SM-2 values, Leitner, every state transition (valid and invalid), chunker, normaliser, cloze parser, answer checkers, quiz builder, rule-based finder |
 | `StudyForge.Application.Tests` | 361 | Services with in-memory fakes: ownership, quotas, generation steps, fallback reasons, import rules, statistics |
-| `StudyForge.Infrastructure.Tests` | 103 | Extractors on `samples/`, encryption and backups, hostile files, storage traversal, Ollama client against a stub `HttpMessageHandler`, migrations from every version, migration recovery |
-| `StudyForge.Api.IntegrationTests` | 282 | HTTP flows, problem details, every route without sign-in, as another student and as a non-admin, OpenAPI document |
+| `StudyForge.Infrastructure.Tests` | 107 | Extractors on `samples/`, encryption and backups, hostile files, storage traversal, Ollama client against a stub `HttpMessageHandler`, migrations from every version, migration recovery |
+| `StudyForge.Api.IntegrationTests` | 297 | HTTP flows, problem details, every route without sign-in, as another student and as a non-admin, OpenAPI document |
 | Frontend (Vitest) | 263 | `lib/` logic, components, pages with mocked API modules |
 
 Rules: every domain rule gets a unit test; tests never call Ollama or Claude (use a fake `ICardGenerator` or a stub HTTP handler); integration

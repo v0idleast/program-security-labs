@@ -23,6 +23,7 @@ committed file; `appsettings.*.local.json` and `.env*` are ignored by Git for lo
 - [Card generation (AI)](#card-generation-ai)
 - [Audit log](#audit-log)
 - [Logging](#logging)
+- [Automatic backups](#automatic-backups)
 - [Frontend](#frontend)
 - [Demonstration data](#demonstration-data)
 
@@ -150,15 +151,28 @@ unloaded when a student switches models.
 
 ## Logging
 
-Standard ASP.NET Core logging to the console:
+The console gets the standard log of ASP.NET Core, the files one JSON object per line
+([fields and events](security/LOGGING_AND_RECOVERY.md#1-log)):
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Logging:LogLevel:Default` | `Information` | Everything else |
-| `Logging:LogLevel:Microsoft.AspNetCore` | `Warning` | Framework request logging |
+| `FileLog:Folder` | `logs` | Folder of the log files, relative to the API's content root; empty switches them off |
+| `FileLog:RetentionDays` | `30` | Older files are deleted |
+| `FileLog:MaxFileMegabytes` | `20` | A new file begins beyond this size |
+| `Logging:LogLevel:Default` | `Information` | Least level that is written |
+| `Logging:LogLevel:Microsoft.AspNetCore` | `Warning` | Messages of the framework |
 | `Logging:LogLevel:Microsoft.EntityFrameworkCore.Database.Command` | `Warning` | SQL statements (`Information` shows them) |
+| `Monitoring:HealthUrl` | `http://localhost:5080/api/health` | Address that `--monitor` asks |
 
-Example: `Logging__LogLevel__StudyForge=Debug`. The application never logs passwords, tokens, lecture text, card text or file names.
+The application never logs passwords, tokens, emails, lecture text, card text or file names.
+
+## Automatic backups
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Backup:Folder` | empty (off) | Absolute path of the folder, best on another disk |
+| `Backup:IntervalHours` | `24` | A new backup is made when the newest one is older |
+| `Backup:KeepNewest`, `Backup:KeepWeeks` | `7`, `4` | Backups that are kept: the newest ones and one for each earlier week |
 
 ## Frontend
 

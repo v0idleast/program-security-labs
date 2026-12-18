@@ -161,7 +161,7 @@ One command makes one encrypted file with the database and all uploads, reads it
 
 ```bash
 cd backend
-dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups
+dotnet run --project src/StudyForge.Api -- --backup ~/Backups/studyforge
 ```
 
 Relative paths are resolved against the folder the program runs in, so use absolute ones. Check an older backup with `--verify-backup <file>`.
@@ -179,7 +179,7 @@ A restore never overwrites data. Stop the server, put the key file in its place 
 cd backend
 mkdir -p ../old-data
 mv src/StudyForge.Api/studyforge.db* src/StudyForge.Api/uploads ../old-data/
-dotnet run --project src/StudyForge.Api -- --restore ~/studyforge-backups/studyforge-20261218T180000000.sfbackup
+dotnet run --project src/StudyForge.Api -- --restore ~/Backups/studyforge/studyforge-20261218T180000000.sfbackup
 ```
 
 Everything is checked before the first byte is written. A backup made by an older version is migrated at the next start. Delete `old-data` when the
@@ -321,17 +321,19 @@ For a stricter, production-like installation:
 **Health**: `GET /api/health` answers `{"status":"Healthy","version":"1.0.0","checks":{"database":"Healthy"}}` (HTTP 200), or 503 when the
 database is not reachable.
 
-**Logs** go to the console of the API process (and of `run-dev.sh`). Useful lines: migrations applied and the copy made, administrator
-seeded, documents failed with reason, generation fallbacks, unhandled exceptions with a `traceId` that also appears in the problem document
-the browser received. Raise detail with `Logging__LogLevel__StudyForge=Debug`; show SQL with
-`Logging__LogLevel__Microsoft.EntityFrameworkCore.Database.Command=Information`.
+**Logs** go to the console and, as JSON lines, to `logs/`. The id in an error message of the browser (`traceId`, header `X-Request-Id`) finds all lines of
+that request. Raise detail with `Logging__LogLevel__StudyForge=Debug`. Events and fields: [logging and recovery](../security/LOGGING_AND_RECOVERY.md).
+
+**Monitor.** `dotnet run --project src/StudyForge.Api -- --monitor` (in `backend/`) prints alerts and ends with code 1 if there is one. Run it every 15
+minutes with cron or launchd where others use the installation.
 
 **Administration pages** (signed in as administrator): accounts and blocking, AI provider status and installed models, generated cards,
 tokens and time per day and model, system totals, audit log.
 
 | Task | How often | How |
 |---|---|---|
-| Backup | daily, and before updates | [5.3](#53-backup) |
+| Backup | automatic once `Backup:Folder` is set; by hand before updates | [5.3](#53-backup) |
+| Copy of a backup outside the computer | weekly | any encrypted or unencrypted medium: the file is encrypted |
 | Check free disk space | weekly | uploads, database copies, Ollama models |
 | Delete old `studyforge-backup-*.db` copies | after a successful update | keep the newest; server stopped |
 | Audit entries | automatic | deleted after `Audit:RetentionDays` (365) by a daily job |

@@ -61,7 +61,7 @@ Run in place of the server, with the same settings (`dotnet run --project src/St
 |---|---|
 | `--backup <folder>` | makes and checks an encrypted backup; the server may go on running |
 | `--verify-backup <file>` | checks a backup completely, writes nothing |
-| `--restore <file>` | checks, then restores into an empty place; never overwrites data |
+| `--restore <file>` | checks, then restores into an empty place; never overwrites data; ends all sessions |
 | `--encrypt-uploads` | once after an update from a version that stored uploads in clear |
 | `--rotate-key` | new master key |
 

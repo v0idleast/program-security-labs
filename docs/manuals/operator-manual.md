@@ -143,10 +143,15 @@ Typical uses:
 
 A backup is one encrypted file with the database and all uploaded files. It can be made while StudyForge runs.
 
+### Automatic backups
+
+Set `Backup__Folder` to a folder on another disk before starting the server. It then makes a backup every 24 hours and keeps the newest 7 and one for
+each of 4 earlier weeks ([settings](../configuration.md#automatic-backups)).
+
 ### Make a backup
 
 ```bash
-(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups)
+(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/Backups/studyforge)
 ```
 
 The command reads the new file back and checks it. Check an older one with `--verify-backup <file>`. Keep several generations (e.g. the last 7
@@ -172,12 +177,12 @@ encrypted, are no replacement for your own backups and are never deleted automat
 4. Restore. Everything is checked before the first byte is written:
 
    ```bash
-   (cd backend && dotnet run --project src/StudyForge.Api -- --restore ~/studyforge-backups/studyforge-20261218T180000000.sfbackup)
+   (cd backend && dotnet run --project src/StudyForge.Api -- --restore ~/Backups/studyforge/studyforge-20261218T180000000.sfbackup)
    ```
 
 5. Start StudyForge, check the health and a few accounts, then delete `old-data`.
 
-Changes made after the backup are lost; students may need to sign in again.
+Changes made after the backup are lost, and everybody has to sign in again.
 
 ## 7. Import and export support
 
@@ -257,7 +262,7 @@ touched and both cannot run at the same time (same ports). Before a presentation
 | When | Task |
 |---|---|
 | Every start | Health check; AI status if AI is used |
-| Daily | Backup; glance at the log for `fail:` lines |
-| Weekly | Disk space; audit log for refusals and failed sign-ins; verify a backup with `PRAGMA integrity_check` |
+| Daily | `--monitor`: backups, errors, refused sign-ins |
+| Weekly | Disk space; audit log for refusals and failed sign-ins; copy a backup to another place and check it with `--verify-backup` |
 | After an update | Health; remove old `studyforge-backup-*.db` copies once everything works |
 | Before a demonstration | Reset demo data, start Ollama, warm up the model |

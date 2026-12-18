@@ -1,6 +1,6 @@
 # Security policy
 
-Version 1.2, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
+Version 1.3, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
 
 ## 1. Purpose
 
@@ -119,8 +119,9 @@ In a small installation one person can be developer, operator and administrator 
 | ID | Rule | How it is checked |
 |---|---|---|
 | SEC-7.18 | An unexpected error gives the user an identifier, not details | review of `GlobalExceptionHandler` |
-| SEC-7.19 | Passwords, tokens, lecture and card texts, file names and emails are not written to logs | `SignIns_AreAudited_ButNotTypedTexts`, review **→ SR-07** |
+| SEC-7.19 | Passwords, tokens, lecture and card texts, file names and emails are not written to logs | `NoSecretsOrContent_GetIntoTheFiles`, `SignIns_AreAudited_ButNotTypedTexts` |
 | SEC-7.20 | Sign-in, deletion and administrative changes are written to the audit log in the same transaction as the change | `AuditTests` **→ SR-03** |
+| SEC-7.26 | Every request is logged with time, user, address, result and an id that the user also sees | `LoggingTests` |
 
 ### 7.6 Model and external services
 
@@ -138,7 +139,8 @@ In a small installation one person can be developer, operator and administrator 
 | Reading the whole diff with this policy in hand | every pull request | no rule broken |
 | `dotnet list package --vulnerable --include-transitive`, `npm audit` | before a release and monthly **→ SR-05** | no known vulnerability of high or critical severity |
 | Review of the threat model | when an element or data flow changes | statuses are correct |
-| Restore of a backup | every six months and after a change of the procedure **→ SR-14** | data complete |
+| Restore of a backup | every six months and after a change of the procedure | data complete |
+| `--monitor` | every 15 minutes on an installation that others use | no alert |
 
 A version is released only when all checks have passed and no open vulnerability of level S1 or S2 is known.
 
@@ -175,7 +177,7 @@ Rules marked **→ SR-…** are planned work, not exceptions; their order is giv
 
 ## 12. Related documents
 
-[Threat model](THREAT_MODEL.md) · [Access control](ACCESS_CONTROL.md) · [Cryptography](CRYPTOGRAPHY.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
+[Threat model](THREAT_MODEL.md) · [Access control](ACCESS_CONTROL.md) · [Cryptography](CRYPTOGRAPHY.md) · [Logging and recovery](LOGGING_AND_RECOVERY.md) · [Privacy policy](PRIVACY_POLICY.md) · [Project policy](../project/PROJECT_POLICY.md) ·
 [Architecture](../architecture.md#security-boundaries-and-data-isolation) ·
 [Security-sensitive configuration](../manuals/system-programmer-manual.md#10-security-sensitive-configuration) ·
 [Hardening report](../hardening-report.md)

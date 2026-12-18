@@ -1,6 +1,6 @@
 # Threat model
 
-Version 1.2, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
+Version 1.3, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
 
 ## 1. Scope
 
@@ -48,6 +48,7 @@ flowchart LR
         D2[(D2 Uploads)]
         D3[(D3 Backups)]
         D4[(D4 Configuration, secrets)]
+        D6[(D6 Log files)]
     end
     D5[(D5 Source repository)]
     E1 <-- F1 --> P1
@@ -58,6 +59,7 @@ flowchart LR
     P2 <-- F6 --> D1
     P2 <-- F7 --> D2
     D4 -- F8 --> P2
+    P2 -- F12 --> D6
     D1 & D2 <-- F9 --> D3
     E3 -. starts, makes backups .-> D3
     E4 -- F10 --> D5
@@ -83,6 +85,7 @@ flowchart LR
 | D3 | Data store | Backups and copies made before updates |
 | D4 | Data store | Configuration and secrets (environment) |
 | D5 | Data store | Source repository |
+| D6 | Data store | Log files |
 | F1 | Data flow | E1 ↔ P1: sign-in data, files, answers, exported decks |
 | F2 | Data flow | E2 ↔ P1: account management, usage, audit log |
 | F3 | Data flow | P1 ↔ P2: HTTP /api with access token and refresh cookie |
@@ -94,6 +97,7 @@ flowchart LR
 | F9 | Data flow | D1, D2 ↔ D3: backup and restore by E3 or the server |
 | F10 | Data flow | E4 → D5: commits over SSH |
 | F11 | Data flow | E5 → D5, P2, P4: packages, CI actions, models |
+| F12 | Data flow | P2 → D6: events with time, user, address and result |
 
 ## 3. Categories checked for each type
 
@@ -131,7 +135,7 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-02 | E1/S, P1/S | A1 | A copied refresh token is used to continue a student's session | Token is single-use and stored only as a hash; using an old one ends all sessions; cookie is HttpOnly and SameSite=Strict (`Refresh_RotatesCookie_AndReuseOfOldCookieRevokesTheSession`) | Mitigated | – |
 | T-03 | E1/R | A2 | A student denies having shared a deck, joined a group or exported cards | Sign-in, generation and deletion are in the audit log (`AuditTests`); sharing, membership and export are not | Partial | SR-03 |
 | T-04 | E2/R | A4 | An administrator denies having blocked an account or changed a limit | The entry is saved in the same transaction as the change and no request can alter it (`NobodyCanChangeOrDeleteEntries`) | Mitigated | – |
-| T-05 | E3/SR, D1/T, F6/T, D4/T, F8/T | A5 | Somebody who works under the operator's computer account changes the database, the audit log or the settings and leaves no trace | Not preventable by the application: this account owns all its files. Assumption: the computer account is protected and not shared | Accepted | – |
+| T-05 | E3/SR, D1/T, F6/T, D4/T, F8/T, D6/T, F12/T | A5 | Somebody who works under the operator's computer account changes the database, the logs or the settings and leaves no trace | Not preventable by the application: this account owns all its files. Assumption: the computer account is protected and not shared | Accepted | – |
 | T-06 | E4/S | A7 | The developer's GitHub account is taken over and code is pushed in their name | SSH key per device with a verified host key. Two-factor sign-in of the account was not active on the date of this document | Open | SR-04 |
 | T-07 | E4/R | A7 | The author name of a commit is not proof: anybody with write access can set it | One person has write access and GitHub records every push | Accepted | – |
 | T-08 | E5/S, F11/T | A7 | A package or CI action is replaced by a harmful version under the same name | Versions are fixed centrally and npm checks hashes from its lock file. NuGet has no lock file, actions are named by a movable tag, known vulnerabilities are looked up only by hand | Partial | SR-05 |
@@ -143,14 +147,14 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-14 | P2/S | A2 | An outsider enters a group by guessing its code | About 8.5 × 10¹¹ random codes, 10 attempts per minute and student (`GuessingCodes_IsRateLimitedPerStudent`) | Mitigated | – |
 | T-15 | P2/T | A2 | A request made by hand skips a rule, for example grades a card that is not due or accepts a rejected one | State changes only through methods of the entity; forbidden ones are refused (`CardLifecycleTests`) | Mitigated | – |
 | T-16 | P2/T, F1/T | A6 | A card starts with a formula that runs when the exported file is opened in a spreadsheet | Such cells are written as text (`Csv_CannotRunFormulas_AndComesBackUnchanged`) | Mitigated | – |
-| T-17 | P2/R | A1 | Attempts with unknown emails, stolen refresh tokens and refused requests leave no trace, so an attack stays unnoticed | Only failures of existing accounts are in the audit log; the server log has no security events | Open | SR-07 |
+| T-17 | P2/R | A1 | Attempts with unknown emails, copied refresh tokens and refused requests leave no trace, so an attack stays unnoticed | Every request is in the log with address, user and result, security events have names of their own, and `--monitor` counts them (`LoggingTests`, `LogMonitorTests`) | Mitigated | – |
 | T-18 | P2/I | A2 | A student reads a deck, material or quiz of another one by its identifier | Every query is limited to the current user; a foreign id answers 404 (`EveryEndpointTests`, `DataIsolationTests`) | Mitigated | – |
 | T-19 | P2/I | A3 | A group member sees drafts, schedules or materials behind a shared deck | Only accepted cards are shown; everything else stays closed (`Member_SeesAcceptedCardsOnly_AndNothingPrivate`) | Mitigated | – |
 | T-20 | P2/I | A4 | An administrator reads what students learn | No administrative request returns decks, cards or materials (`Administrators_SeeNothingOfWhatStudentsLearn`) | Mitigated | – |
 | T-21 | P2/I | A1 | The registration form tells whether an email has an account | Sign-in answers the same for wrong email and password, but registration must refuse a used email; confirmation by email would need an outside service. Attempts are limited | Accepted | – |
-| T-22 | P2/I | A5 | Personal data gets into the server log | No passwords, tokens, texts or file names are logged, but the email of the first administrator is written when the account is created | Partial | SR-07 |
+| T-22 | P2/I, D6/I, F12/I | A5 | Secrets or personal data get into the log | Only identifiers and addresses are logged, for 30 days and for the owner's eyes; a filter removes tokens and emails (`NoSecretsOrContent_GetIntoTheFiles`) | Mitigated | – |
 | T-23 | P2/D, F3/D | A2 | Many expensive requests (statistics, export, quizzes) slow the server down for all | One generation per student and a daily AI limit, limits for uploads and imports. Ordinary requests are not limited | Partial | SR-08 |
-| T-24 | P2/D | A1 | One visitor uses up the sign-in attempts of everybody | The limit counts by network address, and behind the web server all users have the same one (127.0.0.1): 10 attempts in a minute stop all sign-ins | Open | SR-08 |
+| T-24 | P2/D | A1 | One visitor uses up the sign-in attempts of everybody | The web server now passes the visitor's address on, so people on different computers have limits of their own. On one computer they still share one | Partial | SR-08 |
 | T-25 | P2/D | A1 | Wrong passwords are sent on purpose to keep somebody's account locked | Price of the protection against guessing; a lock lasts 15 min and open sessions go on | Accepted | – |
 | T-26 | P2/E | A2 | A student makes themself administrator | No request changes a role; administrators come only from the server's environment (`Registering_NeverGivesAnotherRole`) | Mitigated | – |
 | T-27 | P3/D, F4/D | A6 | A prepared file (archive bomb, endless nesting) stops the server | Reading in a child process with limits of time and memory (`HostileDocumentsTests`) | Mitigated | – |
@@ -169,7 +173,7 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-39 | D2/I | A2 | A prepared file name leads outside the upload folder | The server makes the names itself and refuses other paths (`InvalidKeys_AreRefused`) | Mitigated | – |
 | T-40 | D2/D, F7/D | A2 | Uploads fill the disk | 10 MB per file, 500 MB per student (`Upload_BeyondTheStorageLimit_IsRefusedWithoutStoringTheFile`); one person can register many accounts | Partial | SR-08 |
 | T-41 | D3/T, F9/T | A5 | A backup is damaged or altered and is used for a restore | Every part is authenticated and listed in an encrypted table of contents; all is checked before anything is written (`AChangedOrIncompleteBackup_IsRefused_AndNothingIsWritten`) | Mitigated | – |
-| T-42 | D3/D, F9/D | A5 | The disk fails and there is no recent backup | One command makes and checks a backup, also while the server runs; a restore after a total loss was tried. Nothing starts it regularly | Partial | SR-14 |
+| T-42 | D3/D, F9/D | A5 | The disk fails and there is no recent backup | Automatic backup every 24 hours once a folder is set, alert when it is missing or old, restore tried after a total loss (`BackupScheduleTests`, drill of 2026-12-18) | Mitigated | – |
 | T-43 | D4/I, D5/I, F8/I | A7 | A signing key or password gets into the repository or a file that others can read | Secrets come from the environment, local files are in `.gitignore`, the history was searched once. No automatic search before a commit | Partial | SR-05 |
 | T-44 | D5/T, F10/T | A7 | A change reaches `main` without review or passing tests | Policy rule V-2 and CI on every pull request; GitHub does not enforce it for a private repository of a free account | Partial | SR-04 |
 | T-45 | F3/TI | A1 | The server is opened to a network without HTTPS and traffic is read or changed | It listens on this computer only and the manual requires HTTPS for anything else, but the program does not check it | Partial | SR-15 |
@@ -181,22 +185,22 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-51 | P2/E | A4 | An administrator removes the second factor of somebody to take over their account | The password is still needed and not known to administrators; the sessions end and the audit log names the administrator (same test) | Mitigated | – |
 | T-53 | D4/I, F8/I | A5 | The master key is read and opens backups and uploads | Own file with rights 0600, refused when others can read it, never in a backup or a log; it can be replaced (`TheKeyFile_IsForItsOwnerOnly_AndADamagedOneIsRefusedWithoutQuotingIt`, `AfterReplacingTheMasterKey_CodesAndUploadsStillWork`) | Mitigated | – |
 | T-54 | D4/D | A5 | The key file is lost and nobody can read uploads and backups any more | The server stops instead of making a new key, and every backup reminds of a separate copy (`AMissingKeyFile_IsNotReplacedWhenThereAreEncryptedData`). Without a copy the data are gone: the price of encryption | Accepted | – |
+| T-55 | D6/D, F12/D | A2 | Many requests fill the disk with log lines | A new file after 20 MB, files deleted after 30 days, alert when the disk is nearly full (`FilesOlderThanTheRetention_AreDeleted_AndOthersAreLeftAlone`); the number of files a day is not limited | Partial | SR-08 |
 
 | Status | Threats |
 |---|---|
-| Mitigated | 29 |
+| Mitigated | 32 |
 | Partial | 13 |
-| Open | 4 |
+| Open | 2 |
 | Accepted | 8 |
-| **Total** | **54** |
+| **Total** | **55** |
 
-T-09, T-10, T-17, T-22, T-24, T-36 and T-47 were also checked on 2026-12-18 on a running server with a throwaway database: no security headers; any
-host name is answered; after nine failed sign-ins and one registration from one address everybody else is refused for the rest of the
-minute, and the log says nothing about it; the log holds the first administrator's email; text of a deleted deck is still in the database file.
+T-09, T-10, T-36 and T-47 were also checked on a running server with a throwaway database: no security headers; any host name is answered; text of a
+deleted deck is still in the database file.
 
 ## 6. Coverage
 
-Every pair of element and category that applies was considered: 82 pairs, 64 with at least one threat. Numbers are threat ids; "–" is
+Every pair of element and category that applies was considered: 88 pairs, 70 with at least one threat. Numbers are threat ids; "–" is
 explained below, "·" does not apply to the type.
 
 | Element | S | T | R | I | D | E |
@@ -218,6 +222,7 @@ explained below, "·" does not apply to the type.
 | D3 | · | 41 | · | 52, 36, 49 | 42 | · |
 | D4 | · | 05 | · | 43, 53 | 54 | · |
 | D5 | · | 44 | · | 43 | – | · |
+| D6 | · | 05 | · | 22 | 55 | · |
 | F1 | · | 16 | · | – | – | · |
 | F2 | · | – | · | – | – | · |
 | F3 | · | 45, 46, 47 | · | 45 | 23 | · |
@@ -229,6 +234,7 @@ explained below, "·" does not apply to the type.
 | F9 | · | 41 | · | 52 | 42 | · |
 | F10 | · | 44 | · | – | – | · |
 | F11 | · | 08 | · | – | – | · |
+| F12 | · | 05 | · | 22 | 55 | · |
 
 | Pair | Why no significant threat |
 |---|---|
@@ -254,7 +260,8 @@ explained below, "·" does not apply to the type.
 ## 7. Security requirements
 
 They come from the partial and open threats and, for SR-16, from the privacy policy. Those marked **done** are
-described in [access control](ACCESS_CONTROL.md) and [cryptography](CRYPTOGRAPHY.md).
+described in [access control](ACCESS_CONTROL.md), [cryptography](CRYPTOGRAPHY.md) and
+[logging and recovery](LOGGING_AND_RECOVERY.md).
 
 | ID | Priority | Requirement | Threats | Verification | State |
 |---|---|---|---|---|---|
@@ -264,14 +271,14 @@ described in [access control](ACCESS_CONTROL.md) and [cryptography](CRYPTOGRAPHY
 | SR-04 | Critical | Turn on two-factor sign-in of the GitHub account; merge into `main` only a pull request with passed checks | T-06, T-44 | GitHub settings; repository history | planned |
 | SR-05 | Medium | In CI: lock file for NuGet, actions fixed by commit hash, search for vulnerable packages and for secrets | T-08, T-43 | the CI run fails on a planted example | planned |
 | SR-06 | High | Send Content-Security-Policy, `frame-ancestors 'none'`, `nosniff` and Referrer-Policy; answer only to configured host names | T-09, T-10, T-47 | test of the headers and of a foreign host name | planned |
-| SR-07 | High | Write structured security events (sign-in failures, refused access, token reuse) without emails, names or texts | T-17, T-22 | test of events and of their content | planned |
-| SR-08 | Medium | Limit requests per account as well as per address, trust the address sent by the local web server, and stop uploads when little disk space is left | T-23, T-24, T-40 | test with two users behind one proxy | planned |
+| SR-07 | High | Write structured security events (sign-in failures, refused access, token reuse) without emails, names or texts | T-17, T-22 | test of events and of their content | **done** |
+| SR-08 | Medium | Limit requests per account as well as per address, trust the address sent by the local web server, and stop uploads when little disk space is left | T-23, T-24, T-40, T-55 | test with two users behind one proxy | planned |
 | SR-09 | Medium | Run the document reader without access to the database and the upload folder | T-28 | a test reader that tries to open the database fails | planned |
 | SR-10 | High | Create the database, the upload folder and copies with rights for the owner only (0600 / 0700) | T-34 | test of the rights | **done** |
 | SR-11 | High | Define what is encrypted, with which key and where the key is kept; encrypt backups | T-52 | a backup cannot be read without the key | **done** |
 | SR-12 | Medium | Delete old copies after a set time and overwrite deleted data in the database file | T-36 | test: deleted text is not found in the file | planned |
 | SR-13 | High | Protect every uploaded file and every backup with a checksum that needs a key; check it before use | T-38, T-41 | test with a changed byte | **done** |
-| SR-14 | High | Make backups by a script on a schedule and prove the restore by a drill | T-42 | record of the drill | planned |
+| SR-14 | High | Make backups by a script on a schedule and prove the restore by a drill | T-42 | record of the drill | **done** |
 | SR-15 | Medium | Refuse to start on an outside address without HTTPS unless the operator confirms a proxy | T-45 | test of the start | planned |
 | SR-16 | Medium | Let a user delete their account with all content and download their data | Privacy policy, 7 | test: nothing of the account is left except numbers without a person | planned |
 
@@ -285,3 +292,4 @@ is to be used, and after every security incident. When a requirement is implemen
 | 1.0 | first model, 47 threats |
 | 1.1 | two-factor sign-in and password change: T-01 mitigated, T-48 to T-51 added, SR-01 and SR-02 done |
 | 1.2 | encryption, backups, rights of files: T-34, T-38, T-41 mitigated, T-35 divided (T-52), T-53 and T-54 added, SR-10, SR-11 and SR-13 done |
+| 1.3 | log files added (D6, F12); T-17, T-22 and T-42 mitigated, T-24 partial, T-55 added, SR-07 and SR-14 done |

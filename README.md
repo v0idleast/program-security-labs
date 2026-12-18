@@ -279,7 +279,7 @@ ConnectionStrings__Default="Data Source=/tmp/studyforge-ef.db" dotnet ef migrati
 **Backup.** One command makes one encrypted file with the database and all uploads, also while StudyForge runs:
 
 ```bash
-(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/studyforge-backups)
+(cd backend && dotnet run --project src/StudyForge.Api -- --backup ~/Backups/studyforge)
 ```
 
 Keep a copy of the key file `~/.studyforge/master.key` in another place: a backup cannot be read without it.

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Version 1.2, 2026-12-18. For everybody who has an account in a StudyForge installation.
+Version 1.3, 2026-12-18. For everybody who has an account in a StudyForge installation.
 
 ## 1. In short
 
@@ -27,10 +27,10 @@ responsible for the data in it. Ask the operator your questions about your data.
 | Quizzes with your answers and results | you | to grade them and show the history |
 | Groups: name, members, shared decks, join date | you and other members | to learn together |
 | Card generations: model, number of cards and tokens, times, reason of a failure | the server | limits and information about problems |
+| Server log: time, your account number, network address, address of the page and result of each request | the server | to find faults and attacks |
 | Audit log: who, which action, on what, when, result – only identifiers, no texts | the server | to clear up misuse and mistakes |
 
-**Not collected:** real name, date of birth, phone number, location, payment data, device fingerprint. Your network address is used in memory
-for about a minute to limit sign-in attempts and is not stored. Your browser's time zone is sent with a request to count days correctly and is
+**Not collected:** real name, date of birth, phone number, location, payment data, device fingerprint. Your browser's time zone is sent with a request to count days correctly and is
 not stored.
 
 Please do not upload texts with personal data of other people. The program cannot recognise them and stores the text as it is.
@@ -66,7 +66,8 @@ Decks you export, and copies that other members made of your shared decks, are o
 | A deleted deck, card or material | its text leaves the application at once; numbers without text (dates, grades, scores) stay in your statistics |
 | Sessions | deleted by a daily job 30 days after they expire |
 | Audit log | 365 days; the operator can change this, but not below 30 |
-| Copies of the database (backups, copies before updates) | until the operator deletes them |
+| Server log | 30 days |
+| Copies of the database (backups, copies before updates) | automatic backups up to about five weeks, others until the operator deletes them |
 
 **Two limits you should know:**
 
