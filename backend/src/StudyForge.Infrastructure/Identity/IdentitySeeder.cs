@@ -61,7 +61,7 @@ public static class IdentitySeeder
         EnsureSucceeded(await userManager.CreateAsync(user, admin.Password), "create the initial administrator");
         EnsureSucceeded(await userManager.AddToRoleAsync(user, UserRoles.Admin), "assign the Admin role");
         await transaction.CommitAsync(cancellationToken);
-        logger.LogInformation("Initial administrator {Email} created.", admin.Email);
+        logger.LogInformation("Initial administrator {AccountId} created.", user.Id);
     }
 
     private static void EnsureSucceeded(IdentityResult result, string action)

@@ -1,12 +1,15 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Options;
 using StudyForge.Api.Auth;
 using StudyForge.Api.Configuration;
 using StudyForge.Api.ErrorHandling;
 using StudyForge.Api.Health;
+using StudyForge.Api.Logging;
 using StudyForge.Api.Maintenance;
+using StudyForge.Api.Monitoring;
 using StudyForge.Api.OpenApi;
 using StudyForge.Application.Admin;
 using StudyForge.Application.Auditing;
@@ -38,6 +41,16 @@ if (DocumentReaderProcess.IsRequested(args))
 
 FilePermissions.RestrictNewFiles();
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddOptions<FileLogOptions>()
+    .Bind(builder.Configuration.GetSection(FileLogOptions.SectionName))
+    .Validate(o => o.IsValid(), "FileLog settings are out of range (RetentionDays and MaxFileMegabytes >= 1).")
+    .ValidateOnStart();
+builder.Services.AddSingleton<ILoggerProvider, JsonFileLoggerProvider>();
+builder.Services.AddSingleton<SystemMonitor>();
+
+// The web server on this computer passes the address of the visitor on; nobody else is believed.
+builder.Services.Configure<ForwardedHeadersOptions>(options => options.ForwardedHeaders = ForwardedHeaders.XForwardedFor);
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -132,6 +145,8 @@ if (args.Contains("--seed-demo"))
 
 await app.Services.SeedIdentityAsync();
 
+app.UseForwardedHeaders();
+app.UseMiddleware<RequestLog>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

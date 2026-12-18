@@ -63,6 +63,7 @@ public sealed class StudyForgeApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Storage:RootPath", StoragePath);
         builder.UseSetting("TwoFactor:RequiredForAdmins", "false"); // switched on in TwoFactorTests
         builder.UseSetting("Encryption:KeyFile", KeyFile);
+        builder.UseSetting("FileLog:Folder", ""); // switched on in LoggingTests
         builder.UseSetting("Ai:Provider", "RuleBased"); // tests never talk to a real model; see FakeOllama
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         foreach (var (key, value) in _settings)

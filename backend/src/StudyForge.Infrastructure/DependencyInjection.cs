@@ -46,7 +46,9 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
 
-        services.AddDbContext<StudyForgeDbContext>(options => options.UseSqlite(connectionString));
+        services.AddScoped<AuditLogMirror>();
+        services.AddDbContext<StudyForgeDbContext>((sp, options) => options.UseSqlite(connectionString).AddInterceptors(sp.GetRequiredService<AuditLogMirror>()));
+        services.AddSingleton<ISecurityEvents, SecurityEvents>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddScoped<DatabaseCleanup>();
         services.AddScoped<DemoSeeder>();
@@ -102,6 +104,13 @@ public static class DependencyInjection
         services.AddSingleton<DataCipher>();
         services.AddSingleton<ISecretProtector, MasterKeySecretProtector>();
         services.AddSingleton<BackupService>();
+        services.AddOptions<BackupOptions>()
+            .Bind(configuration.GetSection(BackupOptions.SectionName))
+            .Validate(o => o.IsValid(), "Backup settings are out of range (IntervalHours and KeepNewest >= 1, KeepWeeks >= 0).")
+            .ValidateOnStart();
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<BackupOptions>>().Value);
+        services.AddSingleton<BackupWorker>();
+        services.AddHostedService(sp => sp.GetRequiredService<BackupWorker>());
         services.AddScoped<KeyRotation>();
         services.AddSingleton<ITextExtractor>(sp => Isolated(sp, DocumentFileType.Pdf)); // PdfTextExtractor and DocxTextExtractor run in
         services.AddSingleton<ITextExtractor>(sp => Isolated(sp, DocumentFileType.Docx)); // a process of their own

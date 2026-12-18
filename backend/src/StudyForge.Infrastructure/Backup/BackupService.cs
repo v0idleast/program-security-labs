@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -41,7 +40,7 @@ public sealed class BackupService(LocalFileStorage files, DataCipher cipher, ICl
 
         Directory.CreateDirectory(folder);
         var now = clock.UtcNow;
-        var path = Path.Combine(Path.GetFullPath(folder), $"studyforge-{now.UtcDateTime.ToString("yyyyMMdd'T'HHmmssfff", CultureInfo.InvariantCulture)}{Extension}");
+        var path = Path.Combine(Path.GetFullPath(folder), BackupFolder.NameFor(now));
         var copy = $"{database}.{Guid.NewGuid():N}.tmp"; // beside the database, which is no better protected
         try
         {
@@ -109,8 +108,23 @@ public sealed class BackupService(LocalFileStorage files, DataCipher cipher, ICl
         var (manifest, content) = await ReadAsync(path, files, cancellationToken);
         Directory.CreateDirectory(Path.GetDirectoryName(database)!);
         await File.WriteAllBytesAsync(database + ".restoring", content, cancellationToken);
+        EndSessions(database + ".restoring");
         File.Move(database + ".restoring", database); // last, so that a database means a complete restore
         return manifest;
+    }
+
+    /// <summary>Otherwise sessions would come back that were signed out, or stolen and ended, after the backup was made.</summary>
+    private static void EndSessions(string database)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database, Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'RefreshTokens'";
+        if (command.ExecuteScalar() is not null)
+        {
+            command.CommandText = "DELETE FROM RefreshTokens";
+            command.ExecuteNonQuery();
+        }
     }
 
     private static string DatabasePath(string connectionString) => Path.GetFullPath(new SqliteConnectionStringBuilder(connectionString).DataSource);

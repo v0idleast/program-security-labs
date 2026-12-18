@@ -11,7 +11,7 @@ export default defineConfig({
     strictPort: true,
     // The SPA always calls relative /api/* URLs; in development Vite forwards them to ASP.NET Core.
     proxy: {
-      '/api': { target: backendUrl, changeOrigin: true },
+      '/api': { target: backendUrl, changeOrigin: true, xfwd: true }, // xfwd: the server logs and limits by the visitor's address
     },
   },
   test: {

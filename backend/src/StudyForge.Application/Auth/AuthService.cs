@@ -18,6 +18,7 @@ public sealed class AuthService(
     ITwoFactorChallengeIssuer challenges,
     SecondFactorVerifier secondFactor,
     AuditTrail audit,
+    ISecurityEvents events,
     IClock clock)
 {
     private const string InvalidRefreshTokenMessage = "Your session has expired. Please sign in again.";
@@ -73,6 +74,10 @@ public sealed class AuthService(
             await audit.RecordDeniedAsync(
                 null, AuditAction.SignIn, AuditTarget.User, known.Id, reason, cancellationToken,
                 isLimited: check.Status == CredentialCheckStatus.InvalidCredentials);
+        }
+        else
+        {
+            events.SignInWithUnknownEmail();
         }
 
         throw failure;
@@ -134,6 +139,7 @@ public sealed class AuthService(
             if (!benignRace)
             {
                 await RevokeAllForUserAsync(stored.UserId, cancellationToken);
+                events.RefreshTokenReused(stored.UserId);
             }
 
             throw new AuthenticationFailedException(InvalidRefreshTokenMessage);

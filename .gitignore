@@ -19,6 +19,7 @@ TestResults/
 *.db.lock
 uploads/
 demo-data/
+logs/
 *.sfbackup
 
 # Secrets

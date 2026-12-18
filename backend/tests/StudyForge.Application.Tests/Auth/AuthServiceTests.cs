@@ -15,6 +15,7 @@ public sealed class AuthServiceTests
     private readonly FakeAccountStore _accounts = new();
     private readonly InMemoryRefreshTokens _tokens = new();
     private readonly InMemoryAuditLog _audit = new();
+    private readonly FakeEvents _events = new();
     private readonly FakeChallenges _challenges = new();
     private readonly InMemoryTwoFactors _twoFactors = new();
     private readonly AuthService _service;
@@ -23,7 +24,7 @@ public sealed class AuthServiceTests
     {
         var sessions = new SessionIssuer(new FakeIssuer(_clock), _tokens, new RefreshTokenSettings(TimeSpan.FromDays(7)), new TwoFactorSettings(), _clock);
         _service = new AuthService(
-            _accounts, _tokens, sessions, _challenges, new SecondFactorVerifier(_twoFactors, _accounts, new PlainProtector(), _clock), new AuditTrail(_audit, _clock), _clock);
+            _accounts, _tokens, sessions, _challenges, new SecondFactorVerifier(_twoFactors, _accounts, new PlainProtector(), _clock), new AuditTrail(_audit, _clock), _events, _clock);
     }
 
     [Fact]
@@ -81,9 +82,10 @@ public sealed class AuthServiceTests
         await _service.Invoking(s => s.LoginAsync(new LoginRequest("ann@uni.test", "wrong-secret"), default)).Should().ThrowAsync<AuthenticationFailedException>();
         await _service.Invoking(s => s.LoginAsync(new LoginRequest("my-password-by-mistake", "x"), default)).Should().ThrowAsync<AuthenticationFailedException>();
 
-        _audit.Entries.Should().HaveCount(2, "an unknown email is not recorded").And.OnlyContain(e => e.TargetId == account.Id && e.Action == AuditAction.SignIn);
+        _audit.Entries.Should().HaveCount(2, "an unknown email is not recorded, only noted in the server log").And.OnlyContain(e => e.TargetId == account.Id && e.Action == AuditAction.SignIn);
         _audit.Entries.Select(e => (e.Outcome, e.ActorId)).Should().Equal((AuditOutcome.Success, account.Id), (AuditOutcome.Denied, null));
         _audit.Entries.Select(e => e.Details).Should().Equal(null, "Wrong password.");
+        _events.Seen.Should().Equal("unknown");
     }
 
     [Fact]
@@ -138,6 +140,7 @@ public sealed class AuthServiceTests
         var reuse = () => _service.RefreshAsync(login.RefreshToken, default);
 
         await reuse.Should().ThrowAsync<AuthenticationFailedException>();
+        _events.Seen.Should().Equal($"reuse {login.User.Id}");
         _tokens.Saved.Should().OnlyContain(t => t.IsRevoked);
         await FluentActions.Invoking(() => _service.RefreshAsync(refreshed.RefreshToken, default))
             .Should().ThrowAsync<AuthenticationFailedException>();
@@ -326,6 +329,15 @@ public sealed class AuthServiceTests
     {
         _accounts.Add("ann@uni.test", "secret123");
         return (await _service.LoginAsync(new LoginRequest("ann@uni.test", "secret123"), default)).Session!;
+    }
+
+    private sealed class FakeEvents : ISecurityEvents
+    {
+        public List<string> Seen { get; } = [];
+
+        public void SignInWithUnknownEmail() => Seen.Add("unknown");
+
+        public void RefreshTokenReused(Guid userId) => Seen.Add($"reuse {userId}");
     }
 
     private sealed class PlainProtector : ISecretProtector

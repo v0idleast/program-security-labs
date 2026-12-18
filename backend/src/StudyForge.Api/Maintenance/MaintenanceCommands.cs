@@ -1,4 +1,5 @@
 using System.Globalization;
+using StudyForge.Api.Monitoring;
 using StudyForge.Application.Abstractions;
 using StudyForge.Infrastructure;
 using StudyForge.Infrastructure.Backup;
@@ -16,15 +17,23 @@ public static class MaintenanceCommands
     private const string Restore = "--restore";
     private const string EncryptUploads = "--encrypt-uploads";
     private const string RotateKey = "--rotate-key";
+    private const string Monitor = "--monitor";
 
     /// <summary>Runs the command in the arguments, if there is one.</summary>
     /// <returns>Exit code, or <c>null</c> when the server shall start.</returns>
     public static async Task<int?> TryRunAsync(string[] args, WebApplication app)
     {
-        var command = Array.Find(args, a => a is Backup or Verify or Restore or EncryptUploads or RotateKey);
+        var command = Array.Find(args, a => a is Backup or Verify or Restore or EncryptUploads or RotateKey or Monitor);
         if (command is null)
         {
             return null;
+        }
+
+        if (command == Monitor)
+        {
+            var alerts = await app.Services.GetRequiredService<SystemMonitor>().CheckAsync(default);
+            Console.WriteLine(alerts.Count == 0 ? "OK" : string.Join('\n', alerts.Select(a => $"ALERT {a.Name}: {a.Text}")));
+            return alerts.Count == 0 ? 0 : 1;
         }
 
         try
