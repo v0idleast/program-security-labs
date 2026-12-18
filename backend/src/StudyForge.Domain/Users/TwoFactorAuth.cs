@@ -113,6 +113,14 @@ public sealed class TwoFactorAuth
         Version++;
     }
 
+    /// <summary>Stores the same secret encrypted with another key.</summary>
+    public void ReplaceEncryption(string protectedSecret)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(protectedSecret);
+        ProtectedSecret = protectedSecret;
+        Version++;
+    }
+
     private void EnsurePending(string action)
     {
         if (IsEnabled)

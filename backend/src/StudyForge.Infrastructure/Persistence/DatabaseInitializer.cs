@@ -24,6 +24,7 @@ public static class DatabaseInitializer
         var guard = MigrationGuard.For(db.Database.GetConnectionString(), logger);
 
         using var exclusive = guard?.LockOut();
+        guard?.CloseToOthers();
         guard?.RestoreInterrupted();
         guard?.RemoveAbandonedLock();
         var applied = guard is { HasDatabase: true } ? (await db.Database.GetAppliedMigrationsAsync(cancellationToken)).ToList() : [];

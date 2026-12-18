@@ -330,9 +330,9 @@ public sealed class AuthServiceTests
 
     private sealed class PlainProtector : ISecretProtector
     {
-        public string Protect(byte[] secret) => Convert.ToHexString(secret);
+        public string Protect(byte[] secret, Guid userId) => Convert.ToHexString(secret);
 
-        public byte[]? Unprotect(string protectedSecret) => Convert.FromHexString(protectedSecret);
+        public byte[]? Unprotect(string protectedSecret, Guid userId) => Convert.FromHexString(protectedSecret);
     }
 
     private sealed class FakeChallenges : ITwoFactorChallengeIssuer

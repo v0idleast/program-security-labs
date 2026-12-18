@@ -19,8 +19,10 @@ TestResults/
 *.db.lock
 uploads/
 demo-data/
+*.sfbackup
 
 # Secrets
+master.key
 .env
 .env.*
 appsettings.*.local.json

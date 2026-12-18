@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using StudyForge.Application.Abstractions;
 using StudyForge.Application.Auth;
@@ -34,8 +33,6 @@ public static class AuthenticationSetup
         builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
         var twoFactor = builder.Configuration.GetSection(TwoFactorSettings.SectionName).Get<TwoFactorSettings>() ?? new TwoFactorSettings();
         builder.Services.AddSingleton(twoFactor);
-        builder.Services.AddDataProtection().SetApplicationName("StudyForge");
-        builder.Services.AddSingleton<ISecretProtector, DataProtectionSecretProtector>();
         builder.Services.AddSingleton<ITwoFactorChallengeIssuer, JwtTwoFactorChallengeIssuer>();
         builder.Services.AddScoped<SessionIssuer>();
         builder.Services.AddScoped<SecondFactorVerifier>();

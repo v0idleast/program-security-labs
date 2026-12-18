@@ -20,6 +20,8 @@ using StudyForge.Domain.Documents;
 using StudyForge.Infrastructure.Demo;
 using StudyForge.Infrastructure.Documents;
 using StudyForge.Infrastructure.Generation;
+using StudyForge.Infrastructure.Backup;
+using StudyForge.Infrastructure.Encryption;
 using StudyForge.Infrastructure.Identity;
 using StudyForge.Infrastructure.Persistence;
 using StudyForge.Infrastructure.Persistence.Repositories;
@@ -86,9 +88,21 @@ public static class DependencyInjection
 
         // Document pipeline: local file storage, one extractor per format, in-memory queue and its background worker.
         services.Configure<FileStorageOptions>(configuration.GetSection(FileStorageOptions.SectionName));
-        services.AddSingleton<IFileStorage>(sp => new LocalFileStorage(
+        services.AddSingleton(sp => new LocalFileStorage(
             Path.Combine(contentRootPath, sp.GetRequiredService<IOptions<FileStorageOptions>>().Value.RootPath),
             sp.GetRequiredService<ILogger<LocalFileStorage>>()));
+        services.AddSingleton<EncryptedFileStorage>();
+        services.AddSingleton<IFileStorage>(sp => sp.GetRequiredService<EncryptedFileStorage>());
+
+        // One master key in a file of its own; every purpose uses a key derived from it.
+        services.Configure<EncryptionOptions>(configuration.GetSection(EncryptionOptions.SectionName));
+        services.AddSingleton(sp => sp.GetRequiredService<IOptions<EncryptionOptions>>().Value);
+        services.AddSingleton(sp => MasterKeyRing.Open(
+            sp.GetRequiredService<EncryptionOptions>().KeyFilePath, mayCreate: !sp.GetRequiredService<LocalFileStorage>().HasEncryptedFiles()));
+        services.AddSingleton<DataCipher>();
+        services.AddSingleton<ISecretProtector, MasterKeySecretProtector>();
+        services.AddSingleton<BackupService>();
+        services.AddScoped<KeyRotation>();
         services.AddSingleton<ITextExtractor>(sp => Isolated(sp, DocumentFileType.Pdf)); // PdfTextExtractor and DocxTextExtractor run in
         services.AddSingleton<ITextExtractor>(sp => Isolated(sp, DocumentFileType.Docx)); // a process of their own
         services.AddSingleton<ITextExtractor, PlainTextExtractor>();

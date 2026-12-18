@@ -49,11 +49,11 @@ public sealed class AccountSecurityService(
         var secret = Totp.GenerateSecret();
         if (await twoFactors.FindAsync(account.Id, cancellationToken) is { } existing)
         {
-            existing.Restart(protector.Protect(secret));
+            existing.Restart(protector.Protect(secret, account.Id));
         }
         else
         {
-            twoFactors.Add(TwoFactorAuth.Start(account.Id, protector.Protect(secret)));
+            twoFactors.Add(TwoFactorAuth.Start(account.Id, protector.Protect(secret, account.Id)));
         }
 
         await changes.SaveChangesAsync(cancellationToken);
@@ -69,7 +69,7 @@ public sealed class AccountSecurityService(
         ArgumentNullException.ThrowIfNull(request);
         var twoFactor = await twoFactors.FindAsync(currentUser.UserId, cancellationToken)
             ?? throw new DomainConflictException("Start the set-up first.");
-        if (protector.Unprotect(twoFactor.ProtectedSecret) is not { } secret
+        if (protector.Unprotect(twoFactor.ProtectedSecret, twoFactor.UserId) is not { } secret
             || Totp.FindStep(secret, RecoveryCode.Normalize(request.Code), clock.UtcNow) is not { } step)
         {
             throw Invalid("code", "The code is wrong. Check that the time of your phone is set automatically.");

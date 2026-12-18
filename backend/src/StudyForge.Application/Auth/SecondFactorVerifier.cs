@@ -34,7 +34,7 @@ public sealed class SecondFactorVerifier(ITwoFactorRepository twoFactors, IUserA
         }
 
         // Without the key (a database moved to another computer) only recovery codes work.
-        return protector.Unprotect(twoFactor.ProtectedSecret) is { } secret
+        return protector.Unprotect(twoFactor.ProtectedSecret, twoFactor.UserId) is { } secret
             && Totp.FindStep(secret, code, clock.UtcNow) is { } step
             && twoFactor.TryUseStep(step)
                 ? CodeCheck.OneTimeCode

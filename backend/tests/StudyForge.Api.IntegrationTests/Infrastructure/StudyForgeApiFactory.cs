@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -51,6 +50,9 @@ public sealed class StudyForgeApiFactory : WebApplicationFactory<Program>
     /// <summary>Folder where this API instance stores uploaded files.</summary>
     public string StoragePath { get; }
 
+    /// <summary>Master keys of this API instance, beside (not in) the folder with the files.</summary>
+    public string KeyFile => StoragePath + ".key";
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -60,7 +62,7 @@ public sealed class StudyForgeApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("SeedAdmin:Password", AdminPassword);
         builder.UseSetting("Storage:RootPath", StoragePath);
         builder.UseSetting("TwoFactor:RequiredForAdmins", "false"); // switched on in TwoFactorTests
-        builder.ConfigureTestServices(services => services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider())); // no keys on the disk
+        builder.UseSetting("Encryption:KeyFile", KeyFile);
         builder.UseSetting("Ai:Provider", "RuleBased"); // tests never talk to a real model; see FakeOllama
         builder.ConfigureLogging(logging => logging.AddProvider(Logs));
         foreach (var (key, value) in _settings)
@@ -84,6 +86,7 @@ public sealed class StudyForgeApiFactory : WebApplicationFactory<Program>
             if (_ownsStorage && Directory.Exists(StoragePath))
             {
                 Directory.Delete(StoragePath, recursive: true);
+                File.Delete(KeyFile);
             }
         }
     }

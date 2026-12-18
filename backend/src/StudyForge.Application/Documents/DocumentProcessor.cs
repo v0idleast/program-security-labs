@@ -25,6 +25,9 @@ public sealed class DocumentProcessor(
     /// <summary>Shown when the stored file is gone.</summary>
     public const string MissingFileMessage = "The uploaded file is missing. Delete this material and upload it again.";
 
+    /// <summary>Shown when the stored file is not the one that was uploaded.</summary>
+    public const string DamagedFileMessage = "The stored file was damaged or changed on the server. Upload it again.";
+
     /// <summary>Shown when extraction exceeds the time limit.</summary>
     public const string TimeoutMessage = "Processing took too long. Try a smaller document or split it into parts.";
 
@@ -116,6 +119,10 @@ public sealed class DocumentProcessor(
         catch (FileNotFoundException)
         {
             document.Fail(MissingFileMessage, clock.UtcNow);
+        }
+        catch (StoredFileDamagedException)
+        {
+            document.Fail(DamagedFileMessage, clock.UtcNow);
         }
         catch (Exception)
         {

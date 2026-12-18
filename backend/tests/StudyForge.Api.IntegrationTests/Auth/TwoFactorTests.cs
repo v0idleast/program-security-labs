@@ -1,19 +1,23 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using StudyForge.Api.Auth;
 using StudyForge.Api.IntegrationTests.Decks;
+using StudyForge.Api.IntegrationTests.Documents;
 using StudyForge.Api.IntegrationTests.Infrastructure;
 using StudyForge.Application.Abstractions;
 using StudyForge.Application.Admin;
 using StudyForge.Application.Auth;
 using StudyForge.Domain.Users;
+using StudyForge.Infrastructure.Encryption;
 using StudyForge.Infrastructure.Identity;
 using StudyForge.Infrastructure.Persistence;
+using StudyForge.Infrastructure.Storage;
 
 namespace StudyForge.Api.IntegrationTests.Auth;
 
@@ -235,6 +239,27 @@ public sealed class TwoFactorTests : IDisposable
     public async Task APasswordWithTheNameFromTheEmail_IsRefused() =>
         (await _app.CreateClient().RegisterAsync("olenka@uni.test", "Olenka-2026")).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
+
+    [Fact]
+    public async Task AfterReplacingTheMasterKey_CodesAndUploadsStillWork()
+    {
+        var student = await StudentClient.RegisterAsync(_app);
+        var deck = await student.CreateDeckAsync();
+        var document = await student.UploadOkAsync(deck.Id, "notes.txt", Encoding.UTF8.GetBytes("# Cells\n\nOsmosis is the diffusion of water through a membrane."));
+        var (secret, _) = await TurnOnAsync(student);
+
+        await using (var scope = _app.Services.CreateAsyncScope())
+        {
+            (await scope.ServiceProvider.GetRequiredService<KeyRotation>().RotateAsync(default)).Should().Be((2, 1, 1));
+            var stored = await scope.ServiceProvider.GetRequiredService<LocalFileStorage>().ReadAllAsync($"{student.UserId:N}/{document.Id:N}.txt", default);
+            DataCipher.KeyVersionOf(stored).Should().Be(2);
+            stored.AsSpan().IndexOf("Osmosis"u8).Should().Be(-1);
+        }
+
+        var http = _app.CreateClient();
+        var challenge = (await (await http.LoginAsync(student.Email)).Content.ReadFromJsonAsync<TwoFactorChallenge>())!;
+        (await CodeAsync(http, challenge, Code(secret))).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 
     [Fact]
     public async Task Passwords_AreHashedWithTheConfiguredRounds_AndOlderHashesAreReplacedAtSignIn()

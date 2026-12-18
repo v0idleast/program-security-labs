@@ -6,6 +6,7 @@ using StudyForge.Api.Auth;
 using StudyForge.Api.Configuration;
 using StudyForge.Api.ErrorHandling;
 using StudyForge.Api.Health;
+using StudyForge.Api.Maintenance;
 using StudyForge.Api.OpenApi;
 using StudyForge.Application.Admin;
 using StudyForge.Application.Auditing;
@@ -23,8 +24,10 @@ using StudyForge.Domain.Reviews;
 using StudyForge.Infrastructure;
 using StudyForge.Infrastructure.Demo;
 using StudyForge.Infrastructure.Documents;
+using StudyForge.Infrastructure.Encryption;
 using StudyForge.Infrastructure.Identity;
 using StudyForge.Infrastructure.Persistence;
+using StudyForge.Infrastructure.Storage;
 
 const string DevCorsPolicy = "DevFrontend";
 
@@ -33,6 +36,7 @@ if (DocumentReaderProcess.IsRequested(args))
     return await DocumentReaderProcess.RunAsync(args); // started by the server to read one uploaded file
 }
 
+FilePermissions.RestrictNewFiles();
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
@@ -100,6 +104,18 @@ builder.Services.AddCors(options => options.AddPolicy(DevCorsPolicy, policy => p
     .AllowAnyMethod()));
 
 var app = builder.Build();
+
+if (await MaintenanceCommands.TryRunAsync(args, app) is { } exitCode)
+{
+    return exitCode;
+}
+
+_ = app.Services.GetRequiredService<MasterKeyRing>(); // a missing or open key file stops the start, not the first upload
+
+if (app.Services.GetRequiredService<LocalFileStorage>().HasFilesInClear())
+{
+    app.Logger.LogWarning("Some uploaded files are not encrypted and will not be read. If they are from an older version, stop the server and start it once with --encrypt-uploads.");
+}
 
 if (app.Configuration.GetValue("Database:MigrateOnStartup", true))
 {

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using StudyForge.Application.Abstractions;
+using StudyForge.Infrastructure.Encryption;
 
 namespace StudyForge.Infrastructure.Storage;
 
@@ -21,6 +22,7 @@ public sealed partial class LocalFileStorage : IFileStorage
         _root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(rootPath)) + Path.DirectorySeparatorChar;
         _logger = logger;
         Directory.CreateDirectory(_root);
+        FilePermissions.Tighten(_root); // closes everything in it too
     }
 
     /// <summary>Absolute path of the root folder.</summary>
@@ -58,6 +60,39 @@ public sealed partial class LocalFileStorage : IFileStorage
 
         return Task.FromResult<Stream>(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true));
     }
+
+    /// <summary>Reads a whole stored file.</summary>
+    /// <exception cref="FileNotFoundException">Nothing is stored under the key.</exception>
+    public async Task<byte[]> ReadAllAsync(string key, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await File.ReadAllBytesAsync(PathFor(key), cancellationToken);
+        }
+        catch (DirectoryNotFoundException ex)
+        {
+            throw new FileNotFoundException("The stored file does not exist.", key, ex);
+        }
+    }
+
+    /// <summary>Whether at least one stored file is encrypted.</summary>
+    public bool HasEncryptedFiles() => ListKeys().Any(IsEncrypted);
+
+    /// <summary>Whether at least one stored file is in clear, as versions before encryption stored them.</summary>
+    public bool HasFilesInClear() => !ListKeys().All(IsEncrypted);
+
+    private bool IsEncrypted(string key)
+    {
+        var start = new byte[DataCipher.Overhead];
+        using var file = File.OpenRead(PathFor(key));
+        return DataCipher.IsSealed(start.AsSpan(0, file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false)));
+    }
+
+    /// <summary>Keys of all stored files.</summary>
+    public IEnumerable<string> ListKeys() => Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)
+        .Select(f => Path.GetRelativePath(_root, f).Replace(Path.DirectorySeparatorChar, '/'))
+        .Where(k => KeyPattern().IsMatch(k))
+        .ToList();
 
     public Task DeleteAsync(string key, CancellationToken cancellationToken)
     {

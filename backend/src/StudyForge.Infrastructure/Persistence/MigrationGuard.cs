@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
+using StudyForge.Infrastructure.Encryption;
 
 namespace StudyForge.Infrastructure.Persistence;
 
@@ -51,6 +52,15 @@ public sealed class MigrationGuard
         catch (IOException ex)
         {
             throw new InvalidOperationException("Another StudyForge server is starting with the same database. Stop it, or wait until it is ready.", ex);
+        }
+    }
+
+    /// <summary>Takes the rights of other computer accounts away from the database, its journal and its copies made by older versions.</summary>
+    public void CloseToOthers()
+    {
+        foreach (var file in Directory.EnumerateFiles(Path.GetDirectoryName(_database)!, Path.GetFileNameWithoutExtension(_database) + "*.db*"))
+        {
+            FilePermissions.Tighten(file);
         }
     }
 
