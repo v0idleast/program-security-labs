@@ -1,0 +1,19 @@
+Sorting Algorithms
+
+A sorting algorithm puts the elements of a list into a certain order, most often numerical or alphabetical. Efficient sorting is important because many other algorithms, such as binary search, require sorted input.
+
+1. Comparison sorts
+
+A comparison sort reads the list only through a single abstract comparison operation that decides which of two elements should come first. No comparison sort can be faster than O(n log n) comparisons in the worst case.
+
+1.1 Merge sort
+
+Merge sort divides the list into two halves, sorts each half recursively and then merges the two sorted halves. Its running time is O(n log n) in every case, and it is stable: equal elements keep their original order.
+
+1.2 Quicksort
+
+Quicksort picks a pivot element and partitions the list so that smaller elements come before the pivot and larger ones after it. On average it runs in O(n log n) time, but a bad choice of pivot leads to O(n^2) in the worst case.
+
+2. Non-comparison sorts
+
+Counting sort and radix sort do not compare elements. They use the values of the keys directly and can run in linear time when the range of keys is small.

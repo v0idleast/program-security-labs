@@ -1,0 +1,16 @@
+<Project>
+  <!-- Settings shared by every project in the backend solution. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <!-- The inner layers (Domain, Application) are kept warning-free and fully documented. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'StudyForge.Domain' Or '$(MSBuildProjectName)' == 'StudyForge.Application'">
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

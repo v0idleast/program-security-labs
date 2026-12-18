@@ -1,0 +1,2 @@
+# Sample lecture files are fixtures: keep their bytes exactly (encodings, line endings).
+samples/** -text

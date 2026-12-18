@@ -1,0 +1,42 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# .NET build output
+bin/
+obj/
+TestResults/
+*.user
+
+# Local data — never commit
+*.db
+*.db-shm
+*.db-wal
+*.db.migrating
+*.db.lock
+uploads/
+demo-data/
+
+# Secrets
+.env
+.env.*
+appsettings.*.local.json
+
+# Frontend
+node_modules/
+dist/
+coverage/
+*.log
+
+# Local-only project notes and academic material — never committed
+/CLAUDE.md
+/PLAN.md
+/PROGRESS.md
+/docs/development-log.md
+/docs/reports/
+/materials/
+/.claude/
+CLAUDE.local.md

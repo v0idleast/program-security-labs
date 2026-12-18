@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/* Dark mode is driven by the `dark` class on <html> (set by src/lib/theme.ts), not only by the OS. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+:root {
+  color-scheme: light;
+
+  /* Charts. Checked for contrast and colour-blind separation on the card surface of each theme. */
+  --chart-surface: #ffffff;
+  --chart-text: #0f172a;
+  --chart-ink: #475569;
+  --chart-grid: #e2e8f0;
+  --chart-axis: #cbd5e1;
+  --chart-1: #4f46e5;
+  --chart-2: #f47230;
+  --state-new: #84b9f3;
+  --state-learning: #257de0;
+  --state-mature: #0f4a96;
+  --heat-0: #e2e8f0;
+  --heat-1: #9dc8f7;
+  --heat-2: #519ced;
+  --heat-3: #1b64be;
+  --heat-4: #0e3d7e;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --chart-surface: #0f172a;
+  --chart-text: #f1f5f9;
+  --chart-ink: #94a3b8;
+  --chart-grid: #1e293b;
+  --chart-axis: #334155;
+  --chart-1: #7c86ff;
+  --chart-2: #e76624;
+  --state-new: #1757ac;
+  --state-learning: #338ced;
+  --state-mature: #9dc8f7;
+  --heat-0: #1e293b;
+  --heat-1: #0f4a96;
+  --heat-2: #2370cd;
+  --heat-3: #519ced;
+  --heat-4: #b6d5f8;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100;
+}
+
+/* Answer side of a review card fades in when revealed (skipped when the user prefers reduced motion). */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@utility animate-reveal {
+  animation: reveal 200ms ease-out both;
+}
+
+/* "Reduce motion" in the system settings switches off all animations and transitions. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

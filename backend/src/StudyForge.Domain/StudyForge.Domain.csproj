@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure domain model: no framework, EF Core or SDK references allowed here. -->
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="StudyForge.Domain.Tests" />
+  </ItemGroup>
+
+</Project>
