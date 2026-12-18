@@ -1,6 +1,6 @@
 # Threat model
 
-Version 1.3, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
+Version 1.4, 2026-12-18. Method: STRIDE per element. Owner: Vladyslav Yampol.
 
 ## 1. Scope
 
@@ -175,7 +175,7 @@ Anybody who reaches the port can register, so A1 becomes A2 with one request. Th
 | T-41 | D3/T, F9/T | A5 | A backup is damaged or altered and is used for a restore | Every part is authenticated and listed in an encrypted table of contents; all is checked before anything is written (`AChangedOrIncompleteBackup_IsRefused_AndNothingIsWritten`) | Mitigated | – |
 | T-42 | D3/D, F9/D | A5 | The disk fails and there is no recent backup | Automatic backup every 24 hours once a folder is set, alert when it is missing or old, restore tried after a total loss (`BackupScheduleTests`, drill of 2026-12-18) | Mitigated | – |
 | T-43 | D4/I, D5/I, F8/I | A7 | A signing key or password gets into the repository or a file that others can read | Secrets come from the environment, local files are in `.gitignore`, the history was searched once. No automatic search before a commit | Partial | SR-05 |
-| T-44 | D5/T, F10/T | A7 | A change reaches `main` without review or passing tests | Policy rule V-2 and CI on every pull request; GitHub does not enforce it for a private repository of a free account | Partial | SR-04 |
+| T-44 | D5/T, F10/T | A7 | A change reaches `main` without review or passing tests | Policy rule V-2 and CI on every pull request; protection of `main` is available for the public repository but is not turned on | Partial | SR-04 |
 | T-45 | F3/TI | A1 | The server is opened to a network without HTTPS and traffic is read or changed | It listens on this computer only and the manual requires HTTPS for anything else, but the program does not check it | Partial | SR-15 |
 | T-46 | F3/T | A1 | A foreign website makes the browser send a request in the student's name | Requests need a token from the page's memory; the cookie is SameSite=Strict and limited to `/api/auth` (`Register_CreatesStudent_ReturnsAccessToken_AndSetsHardenedRefreshCookie`) | Mitigated | – |
 | T-47 | F3/T | A1 | A foreign site points its own name at this computer and talks to the API as if it were local | It still has no token, but the server answers to any host name (`AllowedHosts` is `*`) | Partial | SR-06 |
@@ -293,3 +293,4 @@ is to be used, and after every security incident. When a requirement is implemen
 | 1.1 | two-factor sign-in and password change: T-01 mitigated, T-48 to T-51 added, SR-01 and SR-02 done |
 | 1.2 | encryption, backups, rights of files: T-34, T-38, T-41 mitigated, T-35 divided (T-52), T-53 and T-54 added, SR-10, SR-11 and SR-13 done |
 | 1.3 | log files added (D6, F12); T-17, T-22 and T-42 mitigated, T-24 partial, T-55 added, SR-07 and SR-14 done |
+| 1.4 | the repository is public: T-44 described anew, status unchanged |

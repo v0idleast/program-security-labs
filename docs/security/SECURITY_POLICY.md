@@ -1,6 +1,6 @@
 # Security policy
 
-Version 1.3, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
+Version 1.4, 2026-12-18. Owner: Vladyslav Yampol. Internal document of the project.
 
 ## 1. Purpose
 
@@ -63,7 +63,7 @@ In a small installation one person can be developer, operator and administrator 
 
 | ID | Rule | How it is checked |
 |---|---|---|
-| SEC-6.1 | The repository is private; access is given to named people only | GitHub settings |
+| SEC-6.1 | The repository is public for reading; only named people may write to it, and nothing secret is committed (project policy V-5) | GitHub settings, review of the diff |
 | SEC-6.2 | Published history is not rewritten (project policy V-4) | repository history |
 | SEC-6.3 | The signing key has at least 32 random bytes; outside development the server does not start without it | start of the server |
 | SEC-6.4 | A key or password that may have been seen by others is replaced the same day | record of the incident |
@@ -171,7 +171,7 @@ An exception names the rule, the reason, the risk, a substitute measure and an e
 
 | Rule | Reason | Substitute | Until |
 |---|---|---|---|
-| SEC-5.3 | GitHub does not protect branches of a private repository of a free account | pull requests by agreement, CI on each of them | change of the plan or visibility, review 2027-06-18 |
+| SEC-5.3 | Protection of `main` is available since the repository became public, but is not turned on yet | pull requests by agreement, CI on each of them | protection is turned on, review 2027-06-18 |
 
 Rules marked **→ SR-…** are planned work, not exceptions; their order is given by the priority of the requirement.
 
