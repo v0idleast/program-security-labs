@@ -1,0 +1,221 @@
+{
+  "base": "http://127.0.0.1:18080",
+  "public": {
+    "/": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      "body": {
+        "service": "Educational Library REST API",
+        "version": "1.0",
+        "public_routes": [
+          "GET /",
+          "GET /doc",
+          "GET /coffee_maker",
+          "POST /auth/token"
+        ],
+        "protected_routes": [
+          "GET /whoami",
+          "GET /api/books",
+          "GET /api/books/{id}",
+          "GET /api/loans",
+          "GET /api/summary"
+        ]
+      }
+    },
+    "/doc": {
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      "body": "(HTML documentation)"
+    },
+    "/coffee_maker": {
+      "status": 418,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      "body": {
+        "error": "im_a_teapot",
+        "message": "I'm a teapot"
+      }
+    },
+    "/auth/token": {
+      "status": 405,
+      "headers": {
+        "Allow": "POST",
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      "body": {
+        "error": "method_not_allowed",
+        "message": "Use POST /auth/token"
+      }
+    },
+    "/whoami": {
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json; charset=utf-8",
+        "Access-Control-Allow-Origin": "*"
+      },
+      "body": {
+        "error": "unauthorized",
+        "message": "Bearer token required"
+      }
+    }
+  },
+  "invalid_auth": [
+    401,
+    {
+      "error": "invalid_client",
+      "message": "Invalid client_id or client_secret"
+    }
+  ],
+  "auth": {
+    "status": 200,
+    "token_length": 43,
+    "token_type": "Bearer",
+    "expires_in": 1800,
+    "variant": 20,
+    "watermark": "LAB6-V20-R020"
+  },
+  "protected": {
+    "/whoami": {
+      "variant": 20,
+      "client_id": "hibiscus-20",
+      "reader_id": "R-020",
+      "reader_name": "Reader Variant 20",
+      "library_card": "LIB-2026-020",
+      "watermark": "LAB6-V20-R020"
+    },
+    "/api/books": {
+      "variant": 20,
+      "watermark": "LAB6-V20-R020",
+      "count": 6,
+      "books": [
+        {
+          "id": "BK-20-01",
+          "catalog_no": "CAT-0115",
+          "title": "Python Crash Course",
+          "author": "Eric Matthes",
+          "year": 2023,
+          "available": true,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "id": "BK-20-02",
+          "catalog_no": "CAT-0116",
+          "title": "Code Complete",
+          "author": "Steve McConnell",
+          "year": 2004,
+          "available": false,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "id": "BK-20-03",
+          "catalog_no": "CAT-0117",
+          "title": "Cryptography Engineering",
+          "author": "Niels Ferguson, Bruce Schneier, Tadayoshi Kohno",
+          "year": 2010,
+          "available": true,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "id": "BK-20-04",
+          "catalog_no": "CAT-0118",
+          "title": "Operating System Concepts",
+          "author": "Abraham Silberschatz et al.",
+          "year": 2018,
+          "available": true,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "id": "BK-20-05",
+          "catalog_no": "CAT-0119",
+          "title": "Building Secure and Reliable Systems",
+          "author": "Heather Adkins et al.",
+          "year": 2020,
+          "available": false,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "id": "BK-20-06",
+          "catalog_no": "CAT-0120",
+          "title": "The Pragmatic Programmer",
+          "author": "Andrew Hunt, David Thomas",
+          "year": 2019,
+          "available": true,
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        }
+      ]
+    },
+    "/api/loans": {
+      "variant": 20,
+      "watermark": "LAB6-V20-R020",
+      "count": 2,
+      "loans": [
+        {
+          "loan_id": "LN-20-01",
+          "book_id": "BK-20-02",
+          "title": "Code Complete",
+          "issued_at": "2026-03-13",
+          "due_at": "2026-04-13",
+          "status": "active",
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        },
+        {
+          "loan_id": "LN-20-02",
+          "book_id": "BK-20-05",
+          "title": "Building Secure and Reliable Systems",
+          "issued_at": "2026-04-18",
+          "due_at": "2026-05-18",
+          "status": "active",
+          "owner_variant": 20,
+          "watermark": "LAB6-V20-R020"
+        }
+      ]
+    },
+    "/api/summary": {
+      "variant": 20,
+      "total_books": 6,
+      "available_books": 4,
+      "active_loans": 2,
+      "watermark": "LAB6-V20-R020"
+    }
+  },
+  "own_book": {
+    "route": "/api/books/BK-20-01",
+    "status": 200,
+    "body": {
+      "id": "BK-20-01",
+      "catalog_no": "CAT-0115",
+      "title": "Python Crash Course",
+      "author": "Eric Matthes",
+      "year": 2023,
+      "available": true,
+      "owner_variant": 20,
+      "watermark": "LAB6-V20-R020"
+    }
+  },
+  "missing_book": {
+    "route": "/api/books/BK-20-99",
+    "status": 404,
+    "body": {
+      "error": "not_found",
+      "message": "Book not found for this reader",
+      "variant": 20,
+      "watermark": "LAB6-V20-R020"
+    }
+  }
+}
